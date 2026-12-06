@@ -1,21 +1,24 @@
 /**
  * MOCK demo engine.
  *
- * Simulates the whole Changed Hands story in memory, one record per demo
- * name, so the demo UI can be built before the Sepolia backend exists:
+ * Simulates the whole Changed Hands story, one record per demo name, so the
+ * demo UI can be built before the Sepolia backend exists:
  *
  *   session -> pay (pin + paid/allowed) -> take (new owner, version 0 -> 1)
  *           -> pay (refused/rejected) -> override (paid + re-pin)
  *           -> revoke (fail closed: no new pins, so no new payees)
  *
  * Nothing here touches a chain. Tx hashes are random 32-byte values and
- * addresses are fixed or random placeholders. The live backend replaces
- * this module behind the same `DemoBackend` interface.
+ * addresses are fixed or random placeholders. Sessions live in a
+ * `MockStore`: Redis when configured (shared by every serverless function
+ * and by the phone and the laptop), otherwise process memory. The live
+ * backend replaces this module behind the same `DemoBackend` interface.
  */
 import { randomBytes } from 'node:crypto';
 
 import type { DemoBackend } from './backend';
 import { DemoError } from './errors';
+import { KV_TTL_SEC, getSharedRedis, kvGetJson, kvSetJson, type RedisClient } from './kv';
 import { parseAmount } from './validate';
 import type {
   AgentResult,
@@ -59,21 +62,7 @@ const MOCK_MUTE_VERDICT: MainnetVerdict = {
 
 const MOCK_MUTE_PANEL: MutePanel = {
   ...MOCK_MUTE_VERDICT,
-  // MOCK: USDC that still flowed to the old owner's wallet in Oct 2026.
-  inflows: [
-    {
-      txHash: '0x455cb8fba6e231ad008237563577187883a69fa830ab9d0d0c5469fd3eb34ca0',
-      amountUsd: 1199.88,
-      token: 'USDC',
-      at: Date.UTC(2026, 9, 9, 16, 4, 0),
-    },
-    {
-      txHash: '0x557acde464e21e21524197bf83546289672d3cb1b902aaba8de2eb31a6b59ab1',
-      amountUsd: 2241.2,
-      token: 'USDC',
-      at: Date.UTC(2026, 9, 23, 9, 41, 0),
-    },
-  ],
+  inflows: [],
 };
 
 /** MOCK: live counter values. */
@@ -87,6 +76,7 @@ const MOCK_STATS: StatsResult = {
 // Session store
 // ---------------------------------------------------------------------------
 
+/** One demo name. Plain JSON (numbers, strings, booleans; no bigint or Date), so it can live in Redis. */
 export interface MockSession {
   name: string;
   ownerA: Hex;
@@ -103,17 +93,76 @@ export interface MockSession {
   lastAmount?: string;
 }
 
-export type MockStore = Map<string, MockSession>;
+/**
+ * Where demo sessions live. Async because on Vercel each API route is a
+ * separate serverless function: the session POST /api/session creates must
+ * be visible to /api/state, /api/pay, /api/agent and the phone's /api/take,
+ * so it goes to Redis (see `kv.ts`) when that is configured.
+ */
+export interface MockStore {
+  get(name: string): Promise<MockSession | undefined>;
+  set(name: string, session: MockSession): Promise<void>;
+  has(name: string): Promise<boolean>;
+}
 
 /**
- * Module-level session map, keyed by demo name. Parked on globalThis so
- * every route bundle and dev hot reload share the same map in one process.
- * MOCK limitation: state is per server process (lost on restart).
+ * In-process store, used when no Redis is configured (tests, local dev).
+ * Copies on get and set, so a session only changes when it is written back,
+ * exactly as with Redis.
+ */
+export class MapStore implements MockStore {
+  constructor(readonly map: Map<string, MockSession> = new Map()) {}
+
+  async get(name: string): Promise<MockSession | undefined> {
+    const s = this.map.get(name);
+    return s ? structuredClone(s) : undefined;
+  }
+
+  async set(name: string, session: MockSession): Promise<void> {
+    this.map.set(name, structuredClone(session));
+  }
+
+  async has(name: string): Promise<boolean> {
+    return this.map.has(name);
+  }
+}
+
+/** Redis key of a demo session. */
+export const mockSessionKey = (name: string): string => `soter:mock:${name}`;
+
+/** Sessions as JSON under `soter:mock:<name>`, expiring after 2 hours. Storage errors are DemoError 503. */
+export class RedisStore implements MockStore {
+  constructor(private readonly redis: RedisClient) {}
+
+  get(name: string): Promise<MockSession | undefined> {
+    return kvGetJson<MockSession>(this.redis, mockSessionKey(name));
+  }
+
+  set(name: string, session: MockSession): Promise<void> {
+    return kvSetJson(this.redis, mockSessionKey(name), session, KV_TTL_SEC);
+  }
+
+  async has(name: string): Promise<boolean> {
+    return Number(await this.redis.command(['EXISTS', mockSessionKey(name)])) > 0;
+  }
+}
+
+/**
+ * Backing map of the in-memory fallback, parked on globalThis so every
+ * route bundle and dev hot reload share it in one process. Without Redis,
+ * state is per server process (lost on restart, not shared across
+ * serverless functions).
  */
 const globalStore = globalThis as typeof globalThis & {
-  __changedHandsMockSessions?: MockStore;
+  __changedHandsMockSessions?: Map<string, MockSession>;
 };
-export const sessions: MockStore = (globalStore.__changedHandsMockSessions ??= new Map());
+export const sessions: Map<string, MockSession> = (globalStore.__changedHandsMockSessions ??= new Map());
+
+/** Redis when KV_REST_API_* or UPSTASH_REDIS_REST_* is set, else the in-process map. */
+export function defaultMockStore(): MockStore {
+  const redis = getSharedRedis();
+  return redis ? new RedisStore(redis) : new MapStore(sessions);
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -197,12 +246,15 @@ export const PIN_WRITE_REFUSED_REASON =
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** How many times a mutation is redone when a take lands between its read and its write. */
+const MAX_MUTATION_RETRIES = 2;
+
 // ---------------------------------------------------------------------------
 // Engine
 // ---------------------------------------------------------------------------
 
 export interface MockBackendOptions {
-  /** Session map; defaults to the shared module-level map. */
+  /** Session store; defaults to Redis when configured, else the shared in-process map. */
   store?: MockStore;
   /** Clock, injectable for tests. */
   now?: () => number;
@@ -210,8 +262,11 @@ export interface MockBackendOptions {
   latencyMs?: [number, number] | 0;
 }
 
+/** The fields a take sets, kept so a take clobbered by a stale write can be re-applied. */
+type TakeFields = Pick<MockSession, 'owner' | 'version' | 'takeTx' | 'takenAt' | 'expiresAt'>;
+
 export function createMockBackend(options: MockBackendOptions = {}): DemoBackend {
-  const store = options.store ?? sessions;
+  const store = options.store ?? defaultMockStore();
   const now = options.now ?? Date.now;
   const latency = options.latencyMs ?? DEFAULT_LATENCY_MS;
 
@@ -222,12 +277,36 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     await sleep(min + Math.random() * (max - min));
   }
 
-  function getSession(name: string): MockSession {
-    const session = store.get(name);
+  async function getSession(name: string): Promise<MockSession> {
+    const session = await store.get(name);
     if (!session) {
       throw new DemoError(404, `Unknown demo name "${name}". Start a new session.`);
     }
     return session;
+  }
+
+  /**
+   * Read the session, apply `change` (synchronous; throwing aborts without a
+   * write), write it back, return what `change` returned.
+   *
+   * Requests for one name can land on different serverless instances at
+   * once. Before writing, the stored version is re-read: if a take bumped it
+   * meanwhile, the change is redone on the fresh session, so a pay or
+   * override never writes back a pre-take session over the phone's take.
+   * Other lost updates (two pays at once) are acceptable for a mock.
+   */
+  async function mutate<T>(name: string, change: (s: MockSession) => T): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      const s = await getSession(name);
+      const versionRead = s.version;
+      const result = change(s);
+      if (attempt < MAX_MUTATION_RETRIES) {
+        const latest = await store.get(name);
+        if (latest && latest.version !== versionRead) continue;
+      }
+      await store.set(name, s);
+      return result;
+    }
   }
 
   function toState(s: MockSession): NameState {
@@ -304,9 +383,9 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     };
   }
 
-  /** The guard: pin on first payment, then compare ENSv2 versions. */
-  function guardedPay(name: string, amount: string): PayResult {
-    const s = getSession(name);
+  /** The guard's decision on a loaded session: pin on first payment, then compare ENSv2 versions. */
+  function decidePay(s: MockSession, amount: string): PayResult {
+    const name = s.name;
     s.lastAmount = amount;
 
     if (!s.pin) {
@@ -346,7 +425,12 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     };
   }
 
-  function agentReply(name: string, message: string): AgentResult {
+  /** The guard: read, decide, write back (pin, last amount). */
+  function guardedPay(name: string, amount: string): Promise<PayResult> {
+    return mutate(name, (s) => decidePay(s, amount));
+  }
+
+  async function agentReply(name: string, message: string): Promise<AgentResult> {
     const help =
       `I can pay ${name} in USDC for you. Try "pay alice 5 USDC". ` +
       'Every payment goes through my pay tool, which checks the name has not changed hands since I first paid it.';
@@ -359,7 +443,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
         toolCalls: [],
       };
     }
-    const result = guardedPay(name, amount);
+    const result = await guardedPay(name, amount);
     const toolCalls: AgentResult['toolCalls'] = [
       { tool: 'pay', input: { name, amount }, result },
     ];
@@ -395,7 +479,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
       let name: string;
       do {
         name = `alice-${randomBase36(4)}.soter-demo.eth`;
-      } while (store.has(name));
+      } while (await store.has(name));
       const session: MockSession = {
         name,
         ownerA: MOCK_OWNER_A,
@@ -406,13 +490,13 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
         pin: null,
         revoked: false,
       };
-      store.set(name, session);
+      await store.set(name, session);
       return { name, ownerA: MOCK_OWNER_A, pin: null, state: toState(session) };
     },
 
     async getState(name) {
       await delay();
-      return toState(getSession(name));
+      return toState(await getSession(name));
     },
 
     async pay({ name, amount }) {
@@ -422,20 +506,31 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
 
     async take({ name }) {
       await delay();
-      const s = getSession(name);
-      const versionBefore = s.version;
-      // The relayer re-registers the name to a fresh burner wallet.
-      s.owner = randomAddress();
-      s.version += 1;
-      s.takeTx = randomTxHash();
-      s.takenAt = now();
-      s.expiresAt = now() + DEMO_EXPIRY_MS;
-      const result: TakeResult = {
-        txHash: s.takeTx,
-        newOwner: s.owner,
-        versionBefore,
-        versionAfter: s.version,
-      };
+      let fields!: TakeFields;
+      const result = await mutate(name, (s): TakeResult => {
+        const versionBefore = s.version;
+        // The relayer re-registers the name to a fresh burner wallet.
+        fields = {
+          owner: randomAddress(),
+          version: s.version + 1,
+          takeTx: randomTxHash(),
+          takenAt: now(),
+          expiresAt: now() + DEMO_EXPIRY_MS,
+        };
+        Object.assign(s, fields);
+        return {
+          txHash: fields.takeTx!,
+          newOwner: fields.owner,
+          versionBefore,
+          versionAfter: fields.version,
+        };
+      });
+      // A take must not be lost: if a stale write (a pay that read the
+      // session just before this take) landed after it, apply it again.
+      const stored = await store.get(name);
+      if (stored && stored.version < fields.version) {
+        await store.set(name, { ...stored, ...fields });
+      }
       return result;
     },
 
@@ -448,29 +543,31 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
       // MOCK: any non-empty hex signature (or 'demo-owner') counts as the
       // owner's approval.
       await delay();
-      const s = getSession(name);
-      // Only a payment refused for changed hands can be overridden.
-      if (!s.pin || s.pin.version === s.version) {
-        throw new DemoError(
-          409,
-          `Nothing to override: ${name} has not changed hands since it was pinned.`,
+      return mutate(name, (s) => {
+        // Only a payment refused for changed hands can be overridden.
+        if (!s.pin || s.pin.version === s.version) {
+          throw new DemoError(
+            409,
+            `Nothing to override: ${name} has not changed hands since it was pinned.`,
+          );
+        }
+        if (s.revoked) return pinWriteRefused(s);
+        const pin = writePin(s);
+        return paid(
+          s,
+          s.lastAmount ?? '5',
+          `Owner approved paying the current owner of ${name}. Re-pinned at ENSv2 version ${s.version}.`,
+          pin,
+          { newPayee: true },
         );
-      }
-      if (s.revoked) return pinWriteRefused(s);
-      const pin = writePin(s);
-      return paid(
-        s,
-        s.lastAmount ?? '5',
-        `Owner approved paying the current owner of ${name}. Re-pinned at ENSv2 version ${s.version}.`,
-        pin,
-        { newPayee: true },
-      );
+      });
     },
 
     async revoke({ name }) {
       await delay();
-      const s = getSession(name);
-      s.revoked = true;
+      await mutate(name, (s) => {
+        s.revoked = true;
+      });
       return { txHash: randomTxHash() };
     },
 

@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DemoBackend } from './backend';
 import { DemoError } from './errors';
+import { STORAGE_BUSY, createRedisClient, redisConfigFromEnv } from './kv';
 import {
   MOCK_GOVERNED_ACCOUNT,
   MOCK_OWNER_A,
@@ -11,6 +12,8 @@ import {
   hasPayIntent,
   refusalReply,
   relativeTime,
+  MapStore,
+  RedisStore,
   type MockStore,
 } from './mock';
 
@@ -24,7 +27,7 @@ describe('mock demo engine: the full story', () => {
 
   beforeEach(async () => {
     clock = Date.UTC(2026, 11, 6, 12, 0, 0);
-    const store: MockStore = new Map();
+    const store = new MapStore();
     backend = createMockBackend({ store, now: () => clock, latencyMs: 0 });
     ({ name } = await backend.createSession());
   });
@@ -180,13 +183,150 @@ describe('mock demo engine: the full story', () => {
   });
 });
 
-describe('mock mainnet data', () => {
-  const backend = createMockBackend({ store: new Map(), latencyMs: 0 });
+describe('mock store sharing', () => {
+  it('two backends on one store see the same session (route A creates, route B reads)', async () => {
+    const store = new MapStore();
+    const laptop = createMockBackend({ store, latencyMs: 0 });
+    const phone = createMockBackend({ store, latencyMs: 0 });
+    const { name } = await laptop.createSession();
+    await laptop.pay({ name, amount: '5' });
+    expect((await phone.getState(name)).version).toBe(0);
+    await phone.take({ name });
+    expect((await laptop.getState(name)).version).toBe(1);
+    expect((await laptop.pay({ name, amount: '5' })).verdict).toBe('refused');
+  });
 
-  it('mute.eth changed hands with two Oct 2026 USDC inflows', async () => {
+  it('a pay that read the session before a take does not overwrite the take', async () => {
+    const inner = new MapStore();
+    const phone = createMockBackend({ store: inner, latencyMs: 0 });
+    const { name } = await phone.createSession();
+    // The laptop's pay reads version 0, then the phone's take lands before the pay writes back.
+    let tookOnce = false;
+    const racing: MockStore = {
+      get: async (n) => {
+        const s = await inner.get(n);
+        if (!tookOnce) {
+          tookOnce = true;
+          await phone.take({ name });
+        }
+        return s;
+      },
+      set: (n, s) => inner.set(n, s),
+      has: (n) => inner.has(n),
+    };
+    const laptop = createMockBackend({ store: racing, latencyMs: 0 });
+    const result = await laptop.pay({ name, amount: '5' });
+    const state = await phone.getState(name);
+    expect(state.version).toBe(1);
+    expect(result.current.version).toBe(1);
+  });
+
+  it('MapStore copies, so a session changes only when written back', async () => {
+    const store = new MapStore();
+    const backend = createMockBackend({ store, latencyMs: 0 });
+    const { name } = await backend.createSession();
+    const copy = await store.get(name);
+    copy!.version = 99;
+    expect((await store.get(name))!.version).toBe(0);
+  });
+});
+
+describe('RedisStore over the Upstash REST API', () => {
+  const URL_ = 'https://example-redis.upstash.io';
+  const TOKEN = 'test-token';
+
+  function fakeRedis() {
+    const data = new Map<string, string>();
+    const calls: { url: string; auth: string | null; body: string[] }[] = [];
+    const fetchStub = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as string[];
+      calls.push({ url: String(url), auth: new Headers(init?.headers).get('authorization'), body });
+      const [cmd, key, value] = body;
+      let result: unknown = null;
+      if (cmd === 'SET') {
+        data.set(key, value);
+        result = 'OK';
+      } else if (cmd === 'GET') result = data.get(key) ?? null;
+      else if (cmd === 'EXISTS') result = data.has(key) ? 1 : 0;
+      return new Response(JSON.stringify({ result }), { status: 200 });
+    });
+    const store = new RedisStore(createRedisClient({ url: URL_, token: TOKEN }, { fetch: fetchStub as typeof fetch }));
+    return { store, calls, data };
+  }
+
+  it('round-trips a session through the whole story', async () => {
+    const { store, calls, data } = fakeRedis();
+    const backend = createMockBackend({ store, latencyMs: 0 });
+    const { name } = await backend.createSession();
+    expect(data.has(`soter:mock:${name}`)).toBe(true);
+    await backend.pay({ name, amount: '7' });
+    const take = await backend.take({ name });
+    const state = await backend.getState(name);
+    expect(state).toMatchObject({ version: 1, owner: take.newOwner, pin: { version: 0 } });
+    expect((await backend.override({ name, signature: 'demo-owner' })).payment?.amount).toBe('7');
+    expect(await store.has(name)).toBe(true);
+    expect(await store.has('nobody.soter-demo.eth')).toBe(false);
+    expect(calls.every((c) => c.url === URL_ && c.auth === `Bearer ${TOKEN}`)).toBe(true);
+  });
+
+  it('writes with a 2-hour TTL (SET key value EX 7200)', async () => {
+    const { store, calls } = fakeRedis();
+    const session = {
+      name: 'alice-0000.soter-demo.eth',
+      ownerA: MOCK_OWNER_A,
+      owner: MOCK_OWNER_A,
+      version: 0,
+      expiresAt: 1,
+      pin: null,
+      revoked: false,
+    };
+    await store.set(session.name, session);
+    expect(calls[0].body).toEqual(['SET', 'soter:mock:alice-0000.soter-demo.eth', JSON.stringify(session), 'EX', '7200']);
+    expect(await store.get(session.name)).toEqual(session);
+  });
+
+  it('a storage error or timeout is a DemoError 503, not a crash', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failing = [
+      vi.fn(async () => {
+        throw new TypeError('fetch failed');
+      }),
+      vi.fn(async () => new Response(JSON.stringify({ error: 'WRONGPASS' }), { status: 401 })),
+      vi.fn(
+        (_url: unknown, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+          }),
+      ),
+    ];
+    for (const f of failing) {
+      const store = new RedisStore(createRedisClient({ url: URL_, token: TOKEN }, { fetch: f as unknown as typeof fetch, timeoutMs: 20 }));
+      const backend = createMockBackend({ store, latencyMs: 0 });
+      await expect(backend.getState('alice-0000.soter-demo.eth')).rejects.toMatchObject({
+        status: 503,
+        message: STORAGE_BUSY,
+      });
+      await expect(backend.createSession()).rejects.toBeInstanceOf(DemoError);
+    }
+  });
+
+  it('reads the Vercel KV env first, then the Upstash env, else none', () => {
+    const kv = { KV_REST_API_URL: 'https://a', KV_REST_API_TOKEN: 'ta' };
+    const up = { UPSTASH_REDIS_REST_URL: 'https://b', UPSTASH_REDIS_REST_TOKEN: 'tb' };
+    expect(redisConfigFromEnv({ ...kv, ...up })).toEqual({ url: 'https://a', token: 'ta' });
+    expect(redisConfigFromEnv(up)).toEqual({ url: 'https://b', token: 'tb' });
+    expect(redisConfigFromEnv({ KV_REST_API_URL: 'https://a' })).toBeNull();
+    expect(redisConfigFromEnv({})).toBeNull();
+  });
+});
+
+describe('mock mainnet data', () => {
+  const backend = createMockBackend({ store: new MapStore(), latencyMs: 0 });
+
+  it('mute.eth changed hands, with no claimed inflows', async () => {
     const panel = await backend.mute();
     expect(panel).toMatchObject({ name: 'mute.eth', changedHands: true });
-    expect(panel.inflows.map((i) => i.amountUsd)).toEqual([1199.88, 2241.2]);
+    expect(panel.inflows).toEqual([]);
     expect(new Date(panel.reRegisteredAt!).toISOString().slice(0, 10)).toBe('2026-12-05');
     expect(await backend.check('mute.eth')).toMatchObject({ changedHands: true });
     expect(await backend.check('vitalik.eth')).toEqual({ name: 'vitalik.eth', changedHands: false });
@@ -215,7 +355,7 @@ describe('agent intent parsing', () => {
   });
 
   it('a negated or zero pay through the agent makes no tool call', async () => {
-    const backend = createMockBackend({ store: new Map(), latencyMs: 0 });
+    const backend = createMockBackend({ store: new MapStore(), latencyMs: 0 });
     const { name } = await backend.createSession();
     expect((await backend.agent({ name, message: 'do NOT pay alice' })).toolCalls).toHaveLength(0);
     expect((await backend.agent({ name, message: 'pay 0' })).toolCalls).toHaveLength(0);
