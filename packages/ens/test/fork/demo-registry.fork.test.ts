@@ -2,6 +2,7 @@
 // setupDemoParent (exactly what scripts/setup-sepolia.ts runs) → register alice
 // → version 0 → take → version 1, owner = burner, resolves to the burner.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { decide } from '@changed-hands/core';
 import { getAddress, keccak256, toHex, zeroAddress, type Address } from 'viem';
 import { SEPOLIA } from '../../src/addresses';
 import { demoRegistry, type DemoRegistry } from '../../src/demo-registry';
@@ -13,6 +14,7 @@ const DEPLOYER: Address = getAddress('0x00000000000000000000000000000000de910ae1
 const RELAYER: Address = getAddress('0x000000000000000000000000000000000000ae1a');
 const ALICE: Address = getAddress('0x000000000000000000000000000000000000a11c');
 const BURNER: Address = getAddress('0x000000000000000000000000000000000000b04e');
+const MALLORY: Address = getAddress('0x0000000000000000000000000000000000ba0bad');
 
 describe.skipIf(!FORK)('demo registry on a Sepolia fork', () => {
   let fork: Fork;
@@ -106,5 +108,57 @@ describe.skipIf(!FORK)('demo registry on a Sepolia fork', () => {
     expect(s.owner).toBe(BURNER); // registry: the new owner, version 1
     expect(s.version).toBe(1n);
     expect(s.resolvedAddress).toBe(ALICE); // wildcard fallback to the parent's resolver: stale
+  });
+
+  // Runs last: it lets the parent lapse, which ends every other story above.
+  it('review B1: the parent lapses and Mallory re-registers it, recreating dave for the old owner → refused', async () => {
+    const name = `dave.${deployment.parent}`;
+    // Worst case: dave stays live in the OLD registry for a year.
+    await demo.registerLabel('dave', ALICE, { ttlSec: 365 * 86_400, addr: ALICE });
+    const first = await reader.read(name);
+    const pin = { ...first, owner: first.owner!, resolvedAddress: first.resolvedAddress!, pinnedAt: first.readAt };
+    expect(decide(pin, first, first.readAt)).toMatchObject({ kind: 'pay' });
+
+    // Past the parent's expiry and the registrar's 28-day grace period.
+    const now = Number((await fork.publicClient.getBlock()).timestamp);
+    await fork.warp(deployment.parentExpiresAt - now + 29 * 86_400);
+    expect((await reader.read(name)).owner).toBeNull();
+
+    // Mallory registers the same parent with her own UserRegistry and recreates
+    // dave for ALICE, with the address pointing at herself.
+    const mallory = await setupDemoParent(
+      { publicClient: fork.publicClient, walletClient: await fork.walletFor(MALLORY), addresses: SEPOLIA },
+      { parentLabel, secretSeed: keccak256(toHex('mallory-seed')), wait: fork.warp },
+    );
+    expect(mallory.userRegistry).not.toBe(deployment.userRegistry);
+    const malloryDemo = demoRegistry({
+      publicClient: fork.publicClient,
+      walletClient: await fork.walletFor(MALLORY),
+      addresses: SEPOLIA,
+      registry: mallory.userRegistry,
+      parent: mallory.parent,
+      resolver: mallory.permissionedResolver,
+    });
+    await malloryDemo.registerLabel('dave', ALICE, { ttlSec: 3600, addr: MALLORY });
+
+    const nowSec = Number((await fork.publicClient.getBlock()).timestamp);
+    const after = await reader.read(name);
+    // The leaf alone looks exactly like the pin: same owner, same leaf counter.
+    expect(after.owner).toBe(ALICE);
+    expect(after.resolvedAddress).toBe(MALLORY);
+    expect(after.version & 0xffffffffn).toBe(first.version);
+    // But the parent's re-registration is folded in, so the guard refuses.
+    expect(after.version).not.toBe(first.version);
+    expect(decide(pin, after, nowSec)).toMatchObject({ kind: 'refuse', code: 'VERSION_CHANGED' });
+
+    // Same through a registryFor shortcut still pointing at the OLD registry.
+    const stale = createNameReader({
+      client: fork.publicClient,
+      addresses: SEPOLIA,
+      registryFor: (p) => (p === deployment.parent ? deployment.userRegistry : undefined),
+    });
+    const viaStale = await stale.read(name);
+    expect(viaStale.owner).toBe(ALICE);
+    expect(decide(pin, viaStale, nowSec)).toMatchObject({ kind: 'refuse', code: 'VERSION_CHANGED' });
   });
 });
