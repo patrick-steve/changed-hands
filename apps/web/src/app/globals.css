@@ -1,26 +1,126 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  Changed Hands design tokens. Owned by the landing session (-ab); the demo session (-73) consumes them.
+  Change by message, not by edit (coordination/OWNERSHIP.md). Full rationale: apps/web/DESIGN.md.
+
+  Two names for one palette:
+  - --ch-*   the product names, used by the demo and by Tailwind utilities (bg-paper, text-refuse, ...)
+  - --p-*    the taste-skill kit names, used by the landing page's kit CSS (public/assets)
+  The selector `html:root` (higher specificity than `:root`) keeps these values when the kit's
+  system.css, which ships its own defaults on `:root`, loads after this file.
+*/
+html:root {
+  /* paper and ink: a payment ledger, light, near-black ink, one green */
+  --ch-paper: #f8f8f8;
+  --ch-surface: #eeeeee;
+  --ch-ink: #0a0a0a;
+  --ch-muted: #6a6a6a;
+  --ch-line: rgb(10 10 10 / 0.12);
+  --ch-line-strong: rgb(10 10 10 / 0.24);
+
+  /* verdicts: green pays, vermilion refuses, amber warns (all 4.5:1+ on paper) */
+  --ch-allow: #1f6b3a;
+  --ch-allow-tint: #e3efe6;
+  --ch-refuse: #b5321b;
+  --ch-refuse-tint: #f6e4df;
+  --ch-warn: #8a5a00;
+  --ch-warn-tint: #f4ead3;
+
+  /* the one accent: buttons, links, focus. Same green as allow */
+  --ch-accent: #1f6b3a;
+  --ch-accent-ink: #ffffff;
+
+  /* the dark band (inverse ground) */
+  --ch-inv-paper: #0a0a0a;
+  --ch-inv-surface: #171717;
+  --ch-inv-ink: #f8f8f8;
+  --ch-inv-muted: #939393;
+  --ch-inv-line: rgb(248 248 248 / 0.14);
+
+  /* radius: sharp (developer tool) */
+  --ch-r-sm: 4px;  /* controls, stamps */
+  --ch-r-md: 6px;  /* panels */
+  --ch-r-lg: 8px;  /* cards, windows */
+
+  /* fonts, from next/font in layout.tsx */
+  --font-display: var(--font-epilogue), system-ui, sans-serif;
+  --font-text: var(--font-epilogue), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.045em;
+
+  /* the kit's palette names, mapped to the product names */
+  --p-bg: var(--ch-paper);
+  --p-surface: var(--ch-surface);
+  --p-ink: var(--ch-ink);
+  --p-muted: var(--ch-muted);
+  --p-accent: var(--ch-accent);
+  --p-accent-ink: var(--ch-accent-ink);
+  --p-action: var(--ch-accent);
+  --p-action-ink: var(--ch-accent-ink);
+  --p-inv-bg: var(--ch-inv-paper);
+  --p-inv-surface: var(--ch-inv-surface);
+  --p-inv-ink: var(--ch-inv-ink);
+  --p-inv-muted: var(--ch-inv-muted);
+  --p-inv-accent: var(--ch-accent);
+  --p-inv-accent-ink: var(--ch-accent-ink);
+  --p-inv-action: var(--ch-accent);
+  --p-inv-action-ink: var(--ch-accent-ink);
+  --ly-scale: 0.97;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--ch-paper);
+  --color-surface: var(--ch-surface);
+  --color-ink: var(--ch-ink);
+  --color-muted: var(--ch-muted);
+  --color-line: var(--ch-line);
+  --color-line-strong: var(--ch-line-strong);
+  --color-allow: var(--ch-allow);
+  --color-allow-tint: var(--ch-allow-tint);
+  --color-refuse: var(--ch-refuse);
+  --color-refuse-tint: var(--ch-refuse-tint);
+  --color-warn: var(--ch-warn);
+  --color-warn-tint: var(--ch-warn-tint);
+  --color-accent: var(--ch-accent);
+  --color-accent-ink: var(--ch-accent-ink);
+  --color-inv-paper: var(--ch-inv-paper);
+  --color-inv-surface: var(--ch-inv-surface);
+  --color-inv-ink: var(--ch-inv-ink);
+  --color-inv-muted: var(--ch-inv-muted);
+  --color-inv-line: var(--ch-inv-line);
+
+  --font-sans: var(--font-epilogue), system-ui, sans-serif;
+  --font-display: var(--font-epilogue), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --radius-sm: var(--ch-r-sm);
+  --radius-md: var(--ch-r-md);
+  --radius-lg: var(--ch-r-lg);
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--ch-paper);
+  color: var(--ch-ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ch-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--ch-allow-tint);
+  color: var(--ch-ink);
 }
