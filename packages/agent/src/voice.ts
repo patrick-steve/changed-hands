@@ -54,10 +54,11 @@ export const REPLY_MODEL_REFUSED = "I can't help with that. Tell me an ENS name 
 export const REPLY_PAY_ERROR = "I couldn't finish that payment check, so I can't confirm anything was paid. Please try again in a moment.";
 export const REPLY_NOTHING_PAID = "I haven't paid anything. Tell me which name and how much.";
 
-/** Model text may stand in only when NO pay ran, and only if it makes no payment, amount or currency claim. */
-const PAYMENT_TALK = /\d|usdc|\b(paid|sent|transferred|payment)\b/i;
-
+/**
+ * With no pay, the model's text is shown only when it is a single short clarifying question.
+ * Anything else could be a made-up claim ("all set, she has her money"), so a fixed reply is used.
+ */
 export function modelTextIsSafe(text: string): boolean {
   const t = text.trim();
-  return t.length > 0 && t.length <= 400 && !PAYMENT_TALK.test(t);
+  return t.length > 0 && t.length <= 300 && t.endsWith('?') && t.indexOf('?') === t.length - 1 && !t.includes('\n') && !/[.!]\s/.test(t) && !/\b(done|paid|sent|complete|completed|transferred|all set)\b/i.test(t);
 }

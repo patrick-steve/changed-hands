@@ -169,12 +169,23 @@ describe('payment agent (LLM mode)', () => {
     expect(safePayCalls).toEqual([]);
   });
 
-  it('does not claim a payment when the model answers without calling pay', async () => {
+  it.each(['Done, alice has her money now.', 'All set: transfer complete for alice.', 'Great, I paid alice 5 USDC.'])(
+    'does not repeat a made-up payment claim when no pay ran: %j',
+    async (claim) => {
+      const { guard, safePayCalls } = setup();
+      const { client } = fakeClient([[text(claim)]]);
+      const r = await createPaymentAgent({ guard, anthropic: client }).run('pay alice', ctx);
+      expect(r.toolCalls).toEqual([]);
+      expect(r.reply).toBe("I haven't paid anything. Tell me which name and how much.");
+      expect(safePayCalls).toEqual([]);
+    },
+  );
+
+  it('shows a clarifying question from the model when no pay ran', async () => {
     const { guard } = setup();
-    const { client } = fakeClient([[text('Great, I paid alice 5 USDC.')]]);
-    const r = await createPaymentAgent({ guard, anthropic: client }).run('pay alice', ctx);
-    expect(r.toolCalls).toEqual([]);
-    expect(r.reply).toMatch(/haven't paid anything/);
+    const { client } = fakeClient([[text('Which name should I pay?')]]);
+    const r = await createPaymentAgent({ guard, anthropic: client }).run('pay', {});
+    expect(r.reply).toBe('Which name should I pay?');
   });
 
   it('never leaks the system prompt or keys: errors are logged as categories only', async () => {

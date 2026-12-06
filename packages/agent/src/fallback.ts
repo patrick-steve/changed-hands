@@ -11,25 +11,35 @@ const PAY_VERB = /\b(pay|send|transfer)\b/gi;
 const ENS_NAME = /\b[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+\b/gi;
 const PRONOUN = /^(again|it|them|him|her|that|this|there|same|one|name)$/i;
 const STOP_WORDS = new Set(['the', 'a', 'an', 'to', 'for', 'usdc', 'usd', 'now', 'please', 'anyway', 'again', 'warning', 'and', 'of', 'on', 'my', 'some', 'more']);
-// A negation anywhere before the (last) pay verb means this is not an instruction to pay.
-const NEGATION = /\b(don'?t|dont|do not|does not|doesn'?t|did not|didn'?t|never|not|no|won'?t|wouldn'?t|shouldn'?t|should not|can'?t|cannot|can not|stop|without|if|whether|what|how|why|when|would|should|might)\b/i;
+// A negation, hypothetical, retraction or alternative ANYWHERE in the message means this is not a plain instruction to pay.
+const NEGATION = /\b(don'?t|dont|do not|does not|doesn'?t|did not|didn'?t|never|not|no|won'?t|wouldn'?t|shouldn'?t|should not|can'?t|cannot|can not|stop|without|if|whether|what|how|why|when|would|should|might|later|actually|or|unless|but|wait|instead)\b/i;
 // Quoted text is someone else's words; a single quote only counts when it opens a word ("don't" is fine).
-const QUOTED = /["“”‘’`]|(?:^|[\s(])'/;
+const QUOTED = /["“”`]|(?:^|[\s(])['‘]/;
+
+const PLAIN_DECIMAL = /^\d+(?:\.\d{1,6})?$/;
 
 export function parseIntent(message: string, ctx: { defaultName?: string }, defaultAmount: string): Intent {
-  const text = message.trim();
-  if (text.includes('?') || QUOTED.test(text)) return { kind: 'none' };
+  // A curly apostrophe inside a word ("don\u2019t") is an apostrophe, not a quote.
+  const text = message.trim().replace(/(?<=\w)\u2019(?=\w)/g, "'");
+  if (text.includes('?') || QUOTED.test(text) || NEGATION.test(text)) return { kind: 'none' };
 
   const verbs = [...text.matchAll(PAY_VERB)];
   const last = verbs[verbs.length - 1];
   if (!last || last.index === undefined) return { kind: 'none' };
-  if (NEGATION.test(text.slice(0, last.index))) return { kind: 'none' };
 
   const after = text.slice(last.index + last[0].length);
   const names = (after.match(ENS_NAME) ?? []).map((n) => n.toLowerCase()).filter((n) => /[a-z]/.test(n));
   // Strip names before looking for the amount: "alice-7k2q" contains digits.
   const withoutNames = after.replace(ENS_NAME, (m) => (/[a-z]/i.test(m) ? ' ' : m));
-  const amount = withoutNames.match(/(\d+(?:\.\d+)?)/)?.[1] ?? defaultAmount;
+
+  // The whole token that holds a digit ("1,000", "$1e3", "5usdc"), not just its first digits.
+  let amount = defaultAmount;
+  const token = withoutNames.match(/\S*\d\S*/)?.[0];
+  if (token !== undefined) {
+    const cleaned = token.replace(/^\$/, '').replace(/(?:usdc|usd)?[.,;!]*$/i, '');
+    if (!PLAIN_DECIMAL.test(cleaned)) return { kind: 'none' }; // ambiguous amount: never guess
+    amount = cleaned;
+  }
 
   const name = names[0] ?? resolveBare(withoutNames, ctx.defaultName);
   if (!name) return { kind: 'need-name' };

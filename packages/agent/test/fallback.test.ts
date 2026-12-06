@@ -46,17 +46,41 @@ describe('parseIntent: not an instruction to pay', () => {
     'he said “pay alice”',
     "Don't pay alice-7k2q.demo.eth, pay bob.demo.eth",
     "I won't pay alice",
+    "Pay alice. Actually, don't.",
+    'pay alice never',
+    'pay alice later, not now',
+    'pay bob.demo.eth or alice.demo.eth, not bob.demo.eth',
+    'pay alice, but wait',
+    'pay alice instead',
+    'don\u2019t pay alice',
   ])('returns none for %j', (m) => {
     expect(parseIntent(m, ctx, '5')).toEqual({ kind: 'none' });
   });
 
   it('pays the name nearest after the LAST pay verb', () => {
     expect(parseIntent('send 5 to carol.demo.eth and then pay bob.demo.eth 7', ctx, '5')).toEqual({ kind: 'pay', name: 'bob.demo.eth', amount: '7' });
-    expect(parseIntent('pay alice.demo.eth, not bob.demo.eth', ctx, '5')).toEqual({ kind: 'pay', name: 'alice.demo.eth', amount: '5' });
+  });
+
+  it.each(['pay alice 1,000', 'pay alice $1e3', 'pay alice 1e3 USDC', 'pay alice 5.1234567', 'pay alice 0x10', 'pay alice 12abc', 'send 1,5 to alice.demo.eth'])(
+    'never guesses an ambiguous amount: %j',
+    (m) => {
+      expect(parseIntent(m, ctx, '5')).toEqual({ kind: 'none' });
+    },
+  );
+
+  it.each([
+    ['pay alice 5', '5'],
+    ['pay alice $7.25', '7.25'],
+    ['pay alice 20 USDC', '20'],
+    ['pay alice 3usdc.', '3'],
+    ['send 12.50, to alice.demo.eth', '12.50'],
+  ])('reads the plain amount in %j', (m, amount) => {
+    expect(parseIntent(m, ctx, '5')).toMatchObject({ kind: 'pay', amount });
   });
 
   it('an apostrophe inside a word is not a quote', () => {
     expect(parseIntent("it's me, pay alice", ctx, '5')).toMatchObject({ kind: 'pay' });
+    expect(parseIntent('it\u2019s me, pay alice', ctx, '5')).toMatchObject({ kind: 'pay' });
   });
 });
 
@@ -79,8 +103,10 @@ describe('voice (PRD 6a)', () => {
     expect(reply.split(/(?<=[.!?])\s+/)).toHaveLength(2);
   });
 
-  it('model text is only usable when it makes no payment, amount or currency claim', () => {
+  it('with no pay, model text is used only when it is a single clarifying question', () => {
     expect(modelTextIsSafe('Which name should I pay?')).toBe(true);
-    for (const t of ['I paid alice.', 'Sent!', 'Done: 5 USDC to alice', 'Payment went through', '', 'x'.repeat(401)]) expect(modelTextIsSafe(t)).toBe(false);
+    for (const t of ['I paid alice.', 'Sent!', 'Done, alice has her money now.', 'All set: transfer complete for alice.', 'Done. Anything else?', 'Ok? Done?', '', 'x?'.repeat(200)]) {
+      expect(modelTextIsSafe(t)).toBe(false);
+    }
   });
 });
