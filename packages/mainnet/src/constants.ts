@@ -1,6 +1,8 @@
 import type { Hex } from './types';
 
 export const DEFAULT_RPC_URL = 'https://ethereum-rpc.publicnode.com';
+/** Tried in turn when the primary RPC answers null for a mined tx's receipt. */
+export const RECEIPT_FALLBACK_RPC_URLS = ['https://eth.drpc.org', 'https://ethereum-rpc.publicnode.com'];
 export const BLOCKSCOUT_BASE = 'https://eth.blockscout.com';
 export const BENS_BASE = 'https://bens.services.blockscout.com';
 
