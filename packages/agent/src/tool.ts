@@ -1,7 +1,7 @@
 // The one tool the agent has. It calls Guard.safePay(name, amount) with NO options:
 // the model can never pass confirmTransfer or overrideBy, and there is no other
 // payment path. Overrides happen only on the separate API override route.
-import { normalizeName } from '@changed-hands/core';
+import { tryNormalizeName } from '@changed-hands/core';
 import type { Guard, SafePayResult } from '@changed-hands/core';
 
 /** Largest amount (test USDC) a single agent payment may carry. */
@@ -36,8 +36,8 @@ export function validatePayInput(raw: unknown, maxAmount: number = MAX_AMOUNT): 
   const { name: rawName, amount: rawAmount } = raw as Record<string, unknown>;
 
   if (typeof rawName !== 'string') return { ok: false, error: 'name must be a string such as alice.demo.eth.' };
-  const name = normalizeName(rawName);
-  if (name.length > 255 || !NAME_RE.test(name)) {
+  const name = tryNormalizeName(rawName);
+  if (name === null || name.length > 255 || !NAME_RE.test(name)) {
     return { ok: false, error: `"${truncate(rawName)}" is not a valid ENS name (expected something like alice.demo.eth).` };
   }
 
