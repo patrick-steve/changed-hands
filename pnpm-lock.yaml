@@ -100,6 +100,9 @@ importers:
       '@bloxchain/sdk':
         specifier: 2.0.2
         version: 2.0.2(@bloxchain/contracts@2.0.0)(viem@2.58.10(typescript@5.9.3))
+      '@changed-hands/core':
+        specifier: workspace:*
+        version: link:../core
       viem:
         specifier: 2.58.10
         version: 2.58.10(typescript@5.9.3)

@@ -20,6 +20,7 @@
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",
     "@bloxchain/sdk": "2.0.2",
+    "@changed-hands/core": "workspace:*",
     "viem": "2.58.10"
   },
   "devDependencies": {

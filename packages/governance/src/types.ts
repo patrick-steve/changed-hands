@@ -1,25 +1,7 @@
 import type { Account, Chain, Hex, PublicClient, Transport, WalletClient } from 'viem';
+import type { Payer, PayOutcome } from '@changed-hands/core';
 
-/**
- * Structural copy of `@changed-hands/core`'s PayOutcome / Payer (PRD §5), so this package does not
- * depend on an unmerged branch. Replace with `import type { Payer, PayOutcome } from '@changed-hands/core'`
- * once core is on main; the shapes are identical.
- */
-export interface PayOutcome {
-  status: 'allowed' | 'rejected';
-  txHash: Hex;
-  account: Hex;
-  /** The governed account's verdict, verbatim: "COMPLETED", or the decoded revert (e.g. "NotPinned"). */
-  reason?: string;
-}
-
-export interface Payer {
-  pay(to: Hex, amount: string): Promise<PayOutcome>;
-  /** Add the pinned owner's address to the allowlist. */
-  allow(to: Hex): Promise<{ txHash?: Hex }>;
-  /** Whether `to` is on the allowlist right now (a pay to it would really move funds). */
-  isAllowed(to: Hex): Promise<boolean>;
-}
+export type { Payer, PayOutcome };
 
 /** A wallet client with a concrete local account (private-key signer). */
 export type SignerWallet = WalletClient<Transport, Chain, Account>;
