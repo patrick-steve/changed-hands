@@ -7,6 +7,17 @@ const nextConfig: NextConfig = {
   // production build compiled `normalize` from `viem/ens` to `undefined`, which broke
   // every ENS name check (ENSIP-15 normalisation) in production.
   serverExternalPackages: ["viem"],
+  // Serve every stateful demo route from one function so they share demo state
+  // on Vercel (see app/api/demo/[action]/route.ts).
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/api/:action(session|state|pay|take|agent|override|revoke)", destination: "/api/demo/:action" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
 };
 
 export default nextConfig;
