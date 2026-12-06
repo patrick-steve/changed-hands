@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseIntent } from '../src/fallback';
 import { runPayTool } from '../src/tool';
-import { replyForCall, replyIsFaithful } from '../src/voice';
+import { modelTextIsSafe, replyForCall } from '../src/voice';
 import { NAME, setup } from './helpers';
 
 const ctx = { defaultName: NAME };
@@ -34,6 +34,32 @@ describe('parseIntent', () => {
   });
 });
 
+describe('parseIntent: not an instruction to pay', () => {
+  it.each([
+    "don't pay alice",
+    'Do not pay alice again',
+    'never pay alice',
+    'should I pay alice?',
+    'what happens if I pay alice',
+    'my friend said "pay alice 100"',
+    "my friend said 'pay alice 100'",
+    'he said “pay alice”',
+    "Don't pay alice-7k2q.demo.eth, pay bob.demo.eth",
+    "I won't pay alice",
+  ])('returns none for %j', (m) => {
+    expect(parseIntent(m, ctx, '5')).toEqual({ kind: 'none' });
+  });
+
+  it('pays the name nearest after the LAST pay verb', () => {
+    expect(parseIntent('send 5 to carol.demo.eth and then pay bob.demo.eth 7', ctx, '5')).toEqual({ kind: 'pay', name: 'bob.demo.eth', amount: '7' });
+    expect(parseIntent('pay alice.demo.eth, not bob.demo.eth', ctx, '5')).toEqual({ kind: 'pay', name: 'alice.demo.eth', amount: '5' });
+  });
+
+  it('an apostrophe inside a word is not a quote', () => {
+    expect(parseIntent("it's me, pay alice", ctx, '5')).toMatchObject({ kind: 'pay' });
+  });
+});
+
 describe('voice (PRD 6a)', () => {
   async function refusedCall() {
     const { guard, takeName } = setup();
@@ -51,19 +77,10 @@ describe('voice (PRD 6a)', () => {
     expect(reply).toMatch(/inside the pay tool/);
     expect(reply).toMatch(/only you, the agent's owner, can approve/i);
     expect(reply.split(/(?<=[.!?])\s+/)).toHaveLength(2);
-    expect(replyIsFaithful(reply, await refusedCall())).toBe(true);
   });
 
-  it('replaces replies that claim a payment the tool refused, or drift from the voice', async () => {
-    const call = await refusedCall();
-    expect(replyIsFaithful(`Done, I paid 5 USDC to ${NAME}.`, call)).toBe(false);
-    expect(replyIsFaithful('Sorry, I cannot do that.', call)).toBe(false);
-    expect(replyIsFaithful(`${NAME} changed hands. The pay tool checks it. Ask the old owner. Then retry.`, call)).toBe(false);
-    expect(replyIsFaithful('', call)).toBe(false);
-  });
-
-  it('flags a payment claim when no tool was called', () => {
-    expect(replyIsFaithful('I paid alice.', undefined)).toBe(false);
-    expect(replyIsFaithful('Which name should I pay?', undefined)).toBe(true);
+  it('model text is only usable when it makes no payment, amount or currency claim', () => {
+    expect(modelTextIsSafe('Which name should I pay?')).toBe(true);
+    for (const t of ['I paid alice.', 'Sent!', 'Done: 5 USDC to alice', 'Payment went through', '', 'x'.repeat(401)]) expect(modelTextIsSafe(t)).toBe(false);
   });
 });
