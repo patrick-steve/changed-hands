@@ -1,4 +1,5 @@
 export { getVerdict, parseEthName } from './verdict';
+export { getMutePanel } from './mute';
 export { clearCache } from './cache';
 export {
   InvalidNameError,
