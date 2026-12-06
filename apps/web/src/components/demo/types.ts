@@ -32,6 +32,8 @@ export interface Governance {
   account: Hex;
   /** Contract revert reason, verbatim (requested by -77; optional until a9 adds it). */
   reason?: string;
+  /** The owner's one-time on-chain approval of a new payee (PayeeGate.setPinned), on the first pay only. */
+  approvalTx?: Hex;
 }
 
 export interface PayResult {

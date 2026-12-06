@@ -94,6 +94,12 @@ function PaidReceipt({ r, demo }: { r: PayResult; demo: Demo }) {
         </p>
         {r.payment && <ChainLink value={r.payment.txHash} label="payment tx" className="ml-auto" />}
       </div>
+      {r.governance.approvalTx && (
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-ink">
+          You approved {demo.ownerLabel(r.pin.owner)} once <span aria-hidden className="text-muted">·</span>
+          <ChainLink value={r.governance.approvalTx} label="approval tx" />
+        </p>
+      )}
       <p className="mt-1.5 font-mono text-[13px] text-muted">
         Pinned {r.pin.name} · owner {short(r.pin.owner)} · version {r.pin.version}
       </p>

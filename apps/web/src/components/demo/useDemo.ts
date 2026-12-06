@@ -19,7 +19,8 @@ export type Msg =
 
 export interface LedgerRow {
   id: string;
-  status: "allowed" | "rejected";
+  /** "approval": the owner's one-time on-chain approval of a new payee (governance.approvalTx). */
+  status: "allowed" | "rejected" | "approval";
   amount: string;
   name: string;
   to: Hex;
@@ -134,16 +135,23 @@ function reducer(st: State, ev: Ev): State {
 }
 
 function rowsFrom(results: PayResult[]): LedgerRow[] {
-  return results.map((r) => ({
-    id: uid(),
-    status: r.governance.status,
-    amount: r.payment?.amount ?? "5",
-    name: r.current.name,
-    to: r.payment?.to ?? r.current.resolvedAddress,
-    txHash: r.governance.txHash,
-    reason: r.governance.reason,
-    at: Date.now(),
-  }));
+  return results.flatMap((r) => {
+    const to = r.payment?.to ?? r.current.resolvedAddress;
+    const amount = r.payment?.amount ?? "5";
+    const row: LedgerRow = {
+      id: uid(),
+      status: r.governance.status,
+      amount,
+      name: r.current.name,
+      to,
+      txHash: r.governance.txHash,
+      reason: r.governance.reason,
+      at: Date.now(),
+    };
+    if (!r.governance.approvalTx) return [row];
+    const approval: LedgerRow = { ...row, id: uid(), status: "approval", txHash: r.governance.approvalTx, reason: undefined };
+    return [approval, row];
+  });
 }
 
 function loadPersisted(): Persisted | null {
