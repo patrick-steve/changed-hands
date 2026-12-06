@@ -29,5 +29,7 @@ export { PINS_KEY, decodePinMap, encodePinMap, parsePin, pinFromMap, pinKey, ser
 export type { PinJson, PinMap } from './pin-json';
 export { EnsPinStore, PinWriteRevokedError } from './pin-store';
 export type { EnsPinStoreOptions } from './pin-store';
+export { grantPinRole, hasPinRole, revokePinRole, textKeyResource } from './pin-role';
+export type { PinRoleOptions } from './pin-role';
 export { SETUP_MIN_BALANCE_WEI, setupDemoParent } from './setup';
 export type { DemoDeployment, SetupOptions } from './setup';
