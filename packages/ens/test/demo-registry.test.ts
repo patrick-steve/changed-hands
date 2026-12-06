@@ -41,7 +41,7 @@ function fakeDeps(opts: { addrFailures: number; live?: boolean }) {
       return hashOf(sent.length);
     },
   };
-  const deps = { publicClient, walletClient, addresses: SEPOLIA } as unknown as WriteDeps;
+  const deps = { publicClient, walletClient, addresses: SEPOLIA, staleRetries: 0 } as unknown as WriteDeps;
   const reg = demoRegistry({ ...deps, registry: REGISTRY, parent: 'demo.eth', resolver: RESOLVER });
   return { reg, sent, hashOf, attempts: () => addrAttempts };
 }
