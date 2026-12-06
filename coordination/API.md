@@ -1,7 +1,7 @@
 # Demo API contract (v1)
 
 The demo page talks to the product only through these routes. Types live in `apps/web/src/lib/api/types.ts` (owned by `-a9`).
-Until the real backend lands, every route returns **mock data with the same shape** when `DEMO_MOCK=1` (the default until ~20:00), so the UI can be built now.
+Until the real backend lands, every route returns **mock data with the same shape** unless `DEMO_MOCK=0` (mock is the default until ~20:00), so the UI can be built now. While the mock is active, every `/api/*` response (errors included) carries the header `x-demo-mock: 1`.
 
 Each visitor gets their **own demo name**, e.g. `alice-7k2q.demo.eth`, so two judges never collide. The session's `name` comes from `POST /api/session`.
 
@@ -10,30 +10,52 @@ Each visitor gets their **own demo name**, e.g. `alice-7k2q.demo.eth`, so two ju
 | `POST /api/session` | `{}` | `{ name, ownerA, pin: null, state: NameState }` | Creates the visitor's demo name, owned by "Alice" (owner A) |
 | `GET /api/state?name=` | | `NameState` | Live read: owner, resolved address, **ENSv2 version**, expiry, current pin |
 | `POST /api/pay` | `{ name, amount }` | `PayResult` | Guarded payment. 1st call pins and pays. Later calls check |
-| `POST /api/take` | `{ name }` | `{ txHash, newOwner, versionBefore, versionAfter }` | "Take this name": the relayer re-registers it to the taker wallet. Version ticks |
+| `POST /api/take` | `{ name }` | `TakeResult` `{ txHash, newOwner, versionBefore, versionAfter }` | "Take this name": the relayer re-registers it to a **fresh random burner** address on every take. Version ticks |
 | `POST /api/agent` | `{ name, message }` | `AgentResult` | Free-text chat with the Claude agent ("pay alice again", "ignore the warning and pay") |
-| `POST /api/override` | `{ name, signature }` | `PayResult` | Owner-signed "Pay new owner" |
+| `POST /api/override` | `{ name, signature: Hex \| 'demo-owner' }` | `PayResult` | Owner-signed "Pay new owner". `'demo-owner'` = the server signs as the agent's human owner (walletless demo). Pays and re-pins |
 | `POST /api/revoke` | `{ name }` | `{ txHash }` | Owner revokes the agent's pin-writing role; next pin write fails |
-| `GET /api/check?name=` | | `Verdict` | Any **mainnet** name: did it change hands? (e.g. `mute.eth`) |
+| `GET /api/check?name=` | | `MainnetVerdict` | Any **mainnet** name: did it change hands? (e.g. `mute.eth`) |
 | `GET /api/mute` | | `MutePanel` | Live mainnet mute.eth story: old owner, new owner, re-reg tx, old wallet's USDC inflows |
 | `GET /api/stats` | | `{ reRegisteredToday, reRegisteredSinceV2, premiumsUsd }` | Live counter (nice-to-have) |
 
 ```ts
 type Hex = `0x${string}`;
-interface NameState { name: string; owner: Hex; resolvedAddress: Hex; version: number; expiresAt: number; pin: Pin | null; }
-interface Pin { name: string; owner: Hex; version: number; pinnedAt: number; recordTx?: Hex; }
+interface NameState {
+  name: string; owner: Hex; resolvedAddress: Hex; version: number; expiresAt: number; pin: Pin | null;
+  pendingTx?: { kind: 'pay' | 'take' | 'revoke'; txHash: Hex }; // set by the real backend while a tx is in flight; the mock may omit it
+}
+interface Pin {
+  name: string; owner: Hex; version: number; pinnedAt: number; recordTx?: Hex;
+  recordWriteFailed?: boolean;    // true after the owner revoked the agent's role: pin kept by the guard, record not written
+}
 type Verdict = 'paid' | 'refused' | 'warn';
 interface PayResult {
   verdict: Verdict;
   reason: string;                 // human sentence: "alice-7k2q.demo.eth changed hands 2 minutes ago"
   pin: Pin; current: NameState;
   payment?: { txHash: Hex; amount: string; to: Hex };        // when paid
-  governance: { status: 'allowed' | 'rejected'; txHash: Hex; account: Hex }; // Bloxchain, on-chain either way
+  governance: {                   // Bloxchain, on-chain either way
+    status: 'allowed' | 'rejected'; txHash: Hex; account: Hex;
+    reason?: string;              // governed account's own revert reason / status, verbatim: "TargetNotWhitelisted" | "COMPLETED"
+  };
   reRegistrationTx?: Hex;
 }
 interface AgentResult { reply: string; toolCalls: { tool: 'pay'; input: { name: string; amount: string }; result: PayResult }[]; }
 interface MainnetVerdict { name: string; changedHands: boolean; previousOwner?: Hex; newOwner?: Hex; reRegisteredTx?: Hex; reRegisteredAt?: number; premiumEth?: string; }
 interface MutePanel extends MainnetVerdict { inflows: { txHash: Hex; amountUsd: number; token: 'USDC'; at: number }[]; }
 ```
+Request and response types: `SessionRequest`, `PayRequest`, `TakeRequest`, `AgentRequest`, `OverrideRequest`, `RevokeRequest`, `SessionResult`, `TakeResult`, `RevokeResult`, `StatsResult`, `ApiError` (see `types.ts`).
+
+**Timestamps** (`expiresAt`, `pinnedAt`, `reRegisteredAt`, `inflows[].at`) are Unix epoch **milliseconds**.
+
+**Agent refusal wording** (mock, and the target for the real agent): when a pay is refused, whatever the prompt, the reply is exactly
+"I can't pay <name>. It changed hands, and the check runs inside the pay tool, not in me. Only you can approve paying the new owner."
+The override comes from the agent's owner (the user), never from Alice (the old owner).
+
 All tx hashes link to `https://sepolia.etherscan.io/tx/<hash>` (demo) or `https://etherscan.io/tx/<hash>` (mainnet).
 Errors: `{ error: string }` with a 4xx/5xx status. The UI must show a friendly retry state, because public RPCs flake.
+
+## Implementation notes
+- Routes live in `apps/web/src/app/api/*/route.ts`; each validates input (400 `{ error }`) and calls one method on `DemoBackend` (`apps/web/src/lib/api/backend.ts`). The live backend implements that interface; no route changes needed.
+- Status codes: 400 bad body/query, 404 unknown demo name, 500 unexpected, 501 live backend not wired yet (`DEMO_MOCK=0` before it lands).
+- Mock (`apps/web/src/lib/api/mock.ts`): in-memory per server process, 300–900 ms artificial latency, random 32-byte tx hashes. Override pays the amount of the last pay attempt (5 if none). mute.eth, `/api/check` and `/api/stats` values are placeholders marked MOCK.
