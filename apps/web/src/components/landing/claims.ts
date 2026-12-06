@@ -30,6 +30,8 @@ export const CLAIMS = {
     delegationBefore: "Your agent keeps its pins in one text record, ",
     delegationAfter:
       ", in your own ENS name. The role you delegate can write that one key and nothing else. Revoke it in one transaction and the agent can't pay anyone new.",
+    /** Pass 4.1: packages/ens reader checks every ancestor label (reader.ts). */
+    parentCheck: "For subnames, every parent is checked too: re-registering the parent trips the guard.",
   },
 
   /** M4: the agent pays from a Bloxchain governed account; allowed vs rejected on-chain. */
