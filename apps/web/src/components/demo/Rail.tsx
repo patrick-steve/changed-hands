@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CLAIMS } from "./copy";
 import type { Demo, LedgerRow } from "./useDemo";
-import { Button, ChainLink, Skeleton, Stamp, ago, cx, short, toMs } from "./ui";
+import { Button, ChainLink, Skeleton, Stamp, ago, cx, short, shortenInline, toMs } from "./ui";
 
 function Panel({ title, sub, children, className }: { title: string; sub?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -80,7 +80,7 @@ function NameCard({ demo }: { demo: Demo }) {
           )}
           <dl className="mt-3 space-y-1.5 text-[15px]">
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <dt className="w-14 shrink-0 text-[13px] text-muted">Owner</dt>
+              <dt className="w-[5.5rem] shrink-0 text-[13px] text-muted">Owner</dt>
               <dd className="flex flex-wrap items-baseline gap-x-2">
                 {s ? (
                   <>
@@ -93,7 +93,20 @@ function NameCard({ demo }: { demo: Demo }) {
               </dd>
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <dt className="w-14 shrink-0 text-[13px] text-muted">Expires</dt>
+              <dt className="w-[5.5rem] shrink-0 text-[13px] text-muted">Resolves to</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-2">
+                {s ? (
+                  <>
+                    <span className="font-medium text-ink">{demo.ownerLabel(s.resolvedAddress)}</span>
+                    <ChainLink value={s.resolvedAddress} kind="address" />
+                  </>
+                ) : (
+                  <Skeleton className="h-5 w-32" />
+                )}
+              </dd>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <dt className="w-[5.5rem] shrink-0 text-[13px] text-muted">Expires</dt>
               <dd className="text-[13px] text-muted">
                 {s ? <Expiry at={s.expiresAt} /> : <Skeleton className="h-4 w-20" />}
               </dd>
@@ -163,14 +176,29 @@ function PinCard({ demo }: { demo: Demo }) {
   );
 }
 
-function LedgerRowView({ row }: { row: LedgerRow }) {
+function LedgerRowView({ row, label }: { row: LedgerRow; label: (a: string) => string }) {
+  if (row.status === "approval") {
+    return (
+      <li className="ch-row-in grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 py-3">
+        <span className="inline-flex items-center rounded-sm border border-ink/30 px-1.5 py-1 font-mono text-[13px] font-medium leading-none text-ink">
+          APPROVED
+        </span>
+        <p className="flex flex-wrap items-baseline gap-x-1.5 text-[13px]">
+          <span className="text-ink">You approved {label(row.to)} once</span>
+          <span aria-hidden className="text-muted">·</span>
+          <ChainLink value={row.txHash} label="tx" />
+        </p>
+        <p className="col-start-2 font-mono text-[13px] text-muted">payee {short(row.to)} pinned</p>
+      </li>
+    );
+  }
   const ok = row.status === "allowed";
   return (
-    <li className={cx("ch-row-in grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 py-3")}>
+    <li className={cx("ch-row-in grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 py-3")}>
       <Stamp kind={ok ? "allowed" : "rejected"} />
       <p className="flex flex-wrap items-baseline gap-x-1.5 text-[13px]">
-        <span className={cx("font-mono", ok ? "text-allow" : "text-refuse")}>
-          {ok ? (row.reason ?? "COMPLETED") : `reverted${row.reason ? `: ${row.reason}` : ""}`}
+        <span className={cx("font-mono", ok ? "text-allow" : "text-refuse")} title={row.reason}>
+          {ok ? (row.reason ?? "COMPLETED") : `reverted${row.reason ? `: ${shortenInline(row.reason)}` : ""}`}
         </span>
         <span aria-hidden className="text-muted">·</span>
         <ChainLink value={row.txHash} label="tx" />
@@ -204,7 +232,7 @@ function Ledger({ demo }: { demo: Demo }) {
             </li>
           )}
           {[...demo.ledger].reverse().map((r) => (
-            <LedgerRowView key={r.id} row={r} />
+            <LedgerRowView key={r.id} row={r} label={demo.ownerLabel} />
           ))}
         </ol>
       )}

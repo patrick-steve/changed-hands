@@ -59,7 +59,7 @@ function pay(m: MockName, amount: string): PayResult {
       pin,
       current: s,
       payment: { txHash: hex(), amount, to: s.resolvedAddress },
-      governance: { status: "allowed", txHash: hex(), account: ACCOUNT, reason: "COMPLETED" },
+      governance: { status: "allowed", txHash: hex(), account: ACCOUNT, reason: "COMPLETED", approvalTx: hex() },
     };
   }
   if (s.pin.version !== s.version) {
@@ -69,7 +69,7 @@ function pay(m: MockName, amount: string): PayResult {
       reason: `${s.name} changed hands ${mins === 1 ? "a minute" : `${mins} minutes`} ago. It now belongs to someone else.`,
       pin: s.pin,
       current: s,
-      governance: { status: "rejected", txHash: hex(), account: ACCOUNT, reason: "TargetNotWhitelisted" },
+      governance: { status: "rejected", txHash: hex(), account: ACCOUNT, reason: `NotPinned(${s.owner})` },
       reRegistrationTx: m.takeTx,
     };
   }

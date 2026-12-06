@@ -26,6 +26,11 @@ export function ago(t: number, now = Date.now()): string {
   return `${Math.round(h / 24)} days ago`;
 }
 
+/** Shorten any full address inside a contract string, e.g. "NotPinned(0xB0b…1234)". */
+export function shortenInline(text: string): string {
+  return text.replace(/0x[0-9a-fA-F]{40}/g, (a) => short(a));
+}
+
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }

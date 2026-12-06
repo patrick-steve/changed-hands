@@ -3,7 +3,7 @@
 "use client";
 
 import type { Hex } from "./types";
-import { Button, ChainLink, Stamp, cx, short } from "./ui";
+import { Button, ChainLink, Stamp, cx, short, shortenInline } from "./ui";
 import { SEPOLIA } from "./copy";
 
 export interface RefusalParty {
@@ -73,7 +73,9 @@ export function RefusalCard({
             <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
               <Stamp kind={governance.status === "rejected" ? "rejected" : "allowed"} />
               {governance.reason && (
-                <span className="font-mono text-[13px] text-muted">reverted: {governance.reason}</span>
+                <span className="font-mono text-[13px] text-muted" title={governance.reason}>
+                  {governance.status === "rejected" ? `reverted: ${shortenInline(governance.reason)}` : governance.reason}
+                </span>
               )}
               <ChainLink value={governance.txHash} explorer={explorer} label="tx" />
             </span>
