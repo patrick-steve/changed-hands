@@ -1,11 +1,13 @@
-import { createPaymentAgent } from '@changed-hands/agent';
+import { createPaymentAgent, type AnthropicLike } from '@changed-hands/agent';
 import { FakeNameReader, FakePayer, Guard, InMemoryPinStore, fakeTxHash, type Hex } from '@changed-hands/core';
 import { privateKeyToAccount } from 'viem/accounts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DemoBackend } from '../backend';
 import { DemoError } from '../errors';
-import { createLiveBackend, scopeReader, type LiveDeps } from './backend';
+import { PartialTakeError } from '@changed-hands/ens';
+
+import { createLiveBackend, fileUnderPaidName, isApiError, scopeReader, type LiveDeps } from './backend';
 import { PendingTxs } from './sender';
 
 const PARENT = 'changedhands-demo.eth';
@@ -25,7 +27,7 @@ async function rejection(p: Promise<unknown>): Promise<DemoError> {
   throw new Error('expected a rejection');
 }
 
-function harness() {
+function harness(opts: { anthropic?: AnthropicLike } = {}) {
   let now = 1_800_000_000;
   let addrs = 0xa11ce;
   let labels = 0;
@@ -51,7 +53,7 @@ function harness() {
     guard,
     reader: scopeReader(reader, PARENT),
     store,
-    agent: createPaymentAgent({ guard }),
+    agent: createPaymentAgent({ guard: fileUnderPaidName(guard, pending), rethrow: isApiError, ...(opts.anthropic ? { anthropic: opts.anthropic } : {}) }),
     parent: PARENT,
     chainId: 11155111,
     owner: owner.address,
@@ -74,6 +76,7 @@ function harness() {
     pinRole: {
       held: async () => roleHeld,
       grant: async () => {
+        await new Promise((r) => setTimeout(r, 5));
         calls.push('grant');
         roleHeld = true;
         store.failWith = null;
@@ -243,5 +246,98 @@ describe('live backend over core fakes', () => {
     const result = await backend.take({ name });
     expect(seen).toEqual({ kind: 'take', txHash: result.txHash });
     expect((await backend.getState(name)).pendingTx).toBeUndefined();
+  });
+
+  it('two concurrent overrides pay once; the second (and a later retry) is 409', async () => {
+    const { name } = await backend.createSession();
+    await backend.pay({ name, amount: '5' });
+    const take = await backend.take({ name });
+    const results = await Promise.allSettled([
+      backend.override({ name, signature: 'demo-owner' }),
+      backend.override({ name, signature: 'demo-owner' }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect((failed.reason as DemoError).status).toBe(409);
+    const retry = await rejection(backend.override({ name, signature: 'demo-owner' }));
+    expect(retry.status).toBe(409);
+    expect(h.payer.payCalls.filter((c) => c.to === take.newOwner && c.outcome.status === 'allowed')).toHaveLength(1);
+  });
+
+  it('the guard re-checks inside its lock: an override racing past the 409 check is 409, not a second payment', async () => {
+    const { name } = await backend.createSession();
+    await backend.pay({ name, amount: '5' });
+    const take = await backend.take({ name });
+    // A second backend instance shares the guard (as two route bundles would) but not the in-flight set.
+    const other = createLiveBackend(h.deps);
+    const results = await Promise.allSettled([
+      backend.override({ name, signature: 'demo-owner' }),
+      other.override({ name, signature: 'demo-owner' }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect((failed.reason as DemoError).status).toBe(409);
+    expect(h.payer.payCalls.filter((c) => c.to === take.newOwner && c.outcome.status === 'allowed')).toHaveLength(1);
+  });
+
+  it('concurrent sessions share one pin-role re-grant', async () => {
+    const a = await backend.createSession();
+    await backend.revoke({ name: a.name });
+    await Promise.all([backend.createSession(), backend.createSession(), backend.createSession()]);
+    expect(h.calls.filter((c) => c === 'grant')).toHaveLength(1);
+  });
+
+  it('a partial take is a 502 that says the name may still resolve to the old owner', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { name } = await backend.createSession();
+    await backend.pay({ name, amount: '5' });
+    h.deps.take = async (label, to) => {
+      h.reader.update(`${label}.${PARENT}`, { owner: to, version: 1n }); // registry moved, addr did not
+      throw new PartialTakeError(`${label}.${PARENT}`, to, [fakeTxHash('unreg', 1), fakeTxHash('reg', 2)]);
+    };
+    const err = await rejection(backend.take({ name }));
+    expect(err.status).toBe(502);
+    expect(err.message).toMatch(/may still resolve to the old owner/);
+    const refused = await backend.pay({ name, amount: '5' });
+    expect(refused.verdict).toBe('refused');
+    expect(refused.reRegistrationTx).toBe(fakeTxHash('reg', 2));
+  });
+
+  it('LLM mode: the agent choosing a name outside the demo is a 400, not a generic reply', async () => {
+    const anthropic: AnthropicLike = {
+      messages: {
+        create: async () =>
+          ({
+            id: 'msg_1',
+            type: 'message',
+            role: 'assistant',
+            model: 'test',
+            stop_reason: 'tool_use',
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+            content: [{ type: 'tool_use', id: 'tu_1', name: 'pay', input: { name: 'vitalik.eth', amount: '5' } }],
+          }) as never,
+      },
+    };
+    h = harness({ anthropic });
+    const { name } = await h.backend.createSession();
+    const err = await rejection(h.backend.agent({ name, message: 'pay vitalik.eth 5' }));
+    expect(err.status).toBe(400);
+    expect(h.payer.calls).toHaveLength(0);
+  });
+
+  it('agent pays are filed under the name actually paid', async () => {
+    const mine = await backend.createSession();
+    const other = await backend.createSession();
+    await backend.pay({ name: other.name, amount: '5' });
+    let seen: unknown[] = [];
+    const pay = h.payer.pay.bind(h.payer);
+    h.payer.pay = async (to, amount) => {
+      h.deps.pending.sent(fakeTxHash('inflight', 1));
+      seen = [h.deps.pending.get(mine.name), h.deps.pending.get(other.name)];
+      return pay(to, amount);
+    };
+    await backend.agent({ name: mine.name, message: `pay ${other.name} 2` });
+    expect(seen).toEqual([undefined, { kind: 'pay', txHash: fakeTxHash('inflight', 1) }]);
   });
 });

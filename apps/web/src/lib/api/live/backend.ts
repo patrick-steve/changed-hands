@@ -12,9 +12,10 @@
  * links), and in-flight txs (`pendingTx`). Owner, version, expiry and pins
  * always come from the chain.
  */
-import { GuardInvariantError, OverrideRejectedError, overrideMessage } from '@changed-hands/core';
+import { GuardInvariantError, NothingToOverrideError, OverrideRejectedError, overrideMessage, tryNormalizeName } from '@changed-hands/core';
 import type { Guard, NameReader, NameSnapshot, PinStore, SafePayResult } from '@changed-hands/core';
 import type { AgentRunResult, PaymentAgent } from '@changed-hands/agent';
+import { PartialTakeError } from '@changed-hands/ens';
 import { GovernedPaymentFailedError } from '@changed-hands/governance';
 
 import type { DemoBackend } from '../backend';
@@ -44,7 +45,11 @@ export interface LiveDeps {
   signAsOwner(message: string): Promise<Hex>;
   /** Relayer: register `label` to `owner`, resolving to `owner`. */
   register(label: string, owner: Hex): Promise<{ txHash: Hex }>;
-  /** Relayer: unregister the live `label` and register it to `newOwner`. Returns the registration tx. */
+  /**
+   * Relayer: unregister the live `label`, register it to `newOwner` and point its
+   * addr at `newOwner` (ens demoRegistry.take). Returns the registration tx.
+   * Throws ens PartialTakeError when the name moved but its addr record did not.
+   */
   take(label: string, newOwner: Hex): Promise<{ txHash: Hex }>;
   pinRole: {
     held(): Promise<boolean>;
@@ -77,11 +82,43 @@ export function scopeReader(reader: NameReader, parent: string): NameReader {
   };
 }
 
+/** Errors the API maps itself; the agent hands them back instead of a generic reply. */
+export function isApiError(e: unknown): boolean {
+  return e instanceof DemoError || e instanceof GovernedPaymentFailedError;
+}
+
+/**
+ * The guard the agent gets: the same Guard (same lock), but each pay files its
+ * in-flight txs under the name actually being paid, which the model chooses.
+ */
+export function fileUnderPaidName(guard: Guard, pending: PendingTxs): Guard {
+  const scoped = Object.create(guard) as Guard;
+  scoped.safePay = (name, amount, opts) => {
+    pending.fileUnder(tryNormalizeName(name) ?? name);
+    return guard.safePay(name, amount, opts);
+  };
+  return scoped;
+}
+
 export function createLiveBackend(deps: LiveDeps): DemoBackend {
   const { guard, reader, store, pending, parent } = deps;
   const lastAmount = new Map<string, string>();
   const takeTx = new Map<string, Hex>();
   const recordTx = new Map<string, Hex>();
+  /** Names with an override running: a second one (double click, retry after a timeout) is a 409. */
+  const overriding = new Set<string>();
+  /** One in-flight pin-role re-grant shared by concurrent sessions. */
+  let regrant: Promise<unknown> | null = null;
+
+  function restorePinRole(): Promise<unknown> {
+    regrant ??= deps.pinRole
+      .held()
+      .then((held) => (held ? undefined : deps.pinRole.grant()))
+      .finally(() => {
+        regrant = null;
+      });
+    return regrant;
+  }
 
   /** The label of a demo name, or 404: the live backend only touches names it minted. */
   function labelOf(name: string): string {
@@ -125,6 +162,9 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
       console.error('[live] CRITICAL guard invariant broken', e.message);
       throw new DemoError(500, 'CRITICAL: the governed account allowed a payment the guard refused. Payments need an operator check.');
     }
+    if (e instanceof NothingToOverrideError) {
+      throw new DemoError(409, 'Nothing to override: the name has its pinned owner (was it already overridden?).');
+    }
     if (e instanceof OverrideRejectedError) throw new DemoError(403, e.message);
     if (e instanceof GovernedPaymentFailedError) {
       console.error('[live] governed payment failed', e.status, e.reason, e.txHash);
@@ -147,8 +187,7 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
       const name = `${label}.${parent}`;
       const alice = deps.randomAddress();
       // Revoke (an earlier visitor's beat) is global for the demo agent: restore it so every visitor starts clean.
-      const restoreRole = deps.pinRole.held().then((held) => (held ? undefined : deps.pinRole.grant()));
-      await Promise.all([deps.register(label, alice), restoreRole]);
+      await Promise.all([deps.register(label, alice), restorePinRole()]);
       const { state } = await readState(name);
       return { name, ownerA: alice, pin: null, state };
     },
@@ -182,7 +221,23 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
         if (before.owner === null) {
           throw new DemoError(404, `Unknown or expired demo name "${name}". Start a new session.`);
         }
-        const { txHash } = await deps.take(label, newOwner);
+        let txHash: Hex;
+        try {
+          ({ txHash } = await deps.take(label, newOwner));
+        } catch (e) {
+          if (e instanceof PartialTakeError) {
+            // The registry moved but the addr record did not: say so, never report success.
+            const reg = e.txHashes.at(-1);
+            if (reg) takeTx.set(name, reg);
+            console.error('[live] partial take', name, e.txHashes.join(','));
+            throw new DemoError(
+              502,
+              `${name} was re-registered to a new owner, but its address record could not be set, so it may still ` +
+                'resolve to the old owner. The guard refuses it either way (new version). Retry the take.',
+            );
+          }
+          throw e;
+        }
         takeTx.set(name, txHash);
         const after = await reader.read(name);
         return {
@@ -198,6 +253,7 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
       labelOf(name);
       let run: AgentRunResult;
       try {
+        // The deps' agent uses fileUnderPaidName, so txs move to the name it actually pays.
         run = await pending.track(name, 'pay', () => deps.agent.run(message, { defaultName: name }));
       } catch (e) {
         payError(e);
@@ -216,28 +272,14 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
 
     async override({ name, signature }) {
       labelOf(name);
-      const { snapshot, state } = await readState(name);
-      // Only a payment refused because the name changed hands (re-registered or transferred) can be overridden.
-      const pin = state.pin;
-      const changed = pin !== null && (pin.version !== state.version || pin.owner.toLowerCase() !== state.owner.toLowerCase());
-      if (!changed) {
-        throw new DemoError(409, `Nothing to override: ${name} has not changed hands since it was pinned.`);
+      if (overriding.has(name)) {
+        throw new DemoError(409, `An override for ${name} is already running.`);
       }
-      if (snapshot.owner === null) {
-        throw new DemoError(409, `Nothing to override: ${name} has no owner to pay right now.`);
-      }
-      const sig =
-        signature === 'demo-owner'
-          ? await deps.signAsOwner(overrideMessage(name, snapshot.owner, snapshot.version, deps.chainId))
-          : signature;
-      const amount = lastAmount.get(name) ?? DEFAULT_OVERRIDE_AMOUNT;
+      overriding.add(name);
       try {
-        const r = await pending.track(name, 'pay', () =>
-          guard.safePay(name, amount, { overrideBy: { signature: sig, signer: deps.owner } }),
-        );
-        return mapPay(r);
-      } catch (e) {
-        payError(e);
+        return await overrideOnce(name, signature);
+      } finally {
+        overriding.delete(name);
       }
     },
 
@@ -253,4 +295,35 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
       throw new DemoError(501, 'Live stats are not available yet.');
     },
   };
+
+  /**
+   * The override itself. This 409 check reads outside the guard's lock, so it is
+   * only a fast answer: the guard re-decides inside the lock and refuses
+   * (NothingToOverrideError -> 409) if another override already re-pinned.
+   */
+  async function overrideOnce(name: string, signature: Hex | 'demo-owner'): Promise<PayResult> {
+    const { snapshot, state } = await readState(name);
+    // Only a payment refused because the name changed hands (re-registered or transferred) can be overridden.
+    const pin = state.pin;
+    const changed = pin !== null && (pin.version !== state.version || pin.owner.toLowerCase() !== state.owner.toLowerCase());
+    if (!changed) {
+      throw new DemoError(409, `Nothing to override: ${name} has not changed hands since it was pinned.`);
+    }
+    if (snapshot.owner === null) {
+      throw new DemoError(409, `Nothing to override: ${name} has no owner to pay right now.`);
+    }
+    const sig =
+      signature === 'demo-owner'
+        ? await deps.signAsOwner(overrideMessage(name, snapshot.owner, snapshot.version, deps.chainId))
+        : signature;
+    const amount = lastAmount.get(name) ?? DEFAULT_OVERRIDE_AMOUNT;
+    try {
+      const r = await pending.track(name, 'pay', () =>
+        guard.safePay(name, amount, { overrideBy: { signature: sig, signer: deps.owner } }),
+      );
+      return mapPay(r);
+    } catch (e) {
+      payError(e);
+    }
+  }
 }

@@ -7,7 +7,7 @@
  *   session   ens demoRegistry.registerLabel + setAddr (deployer as relayer), ens hasPinRole/grantPinRole (owner)
  *   state     ens NameReader.read + EnsPinStore.get
  *   pay       core Guard.safePay -> ens reader/EnsPinStore (agent key) + governance payer (owner allow, agent pay)
- *   take      ens demoRegistry.unregister, then registerLabel + setAddr for a fresh burner
+ *   take      ens demoRegistry.take (unregister, register, addr record with one retry) for a fresh burner
  *   agent     agent createPaymentAgent({ guard }).run -> the same Guard
  *   override  core overrideMessage signed by the owner key -> Guard.safePay({ overrideBy })
  *   revoke    ens revokePinRole (owner)
@@ -32,7 +32,7 @@ import { sepolia } from 'viem/chains';
 
 import { checkMainnet, muteMainnet } from '../mainnet';
 import type { Hex } from '../types';
-import { scopeReader, type LiveDeps } from './backend';
+import { fileUnderPaidName, isApiError, scopeReader, type LiveDeps } from './backend';
 import type { LiveConfig } from './config';
 import { PendingTxs, managedAccount, serializeWallet, type SerialWallet } from './sender';
 
@@ -105,9 +105,10 @@ export function createSepoliaDeps(cfg: LiveConfig): LiveDeps {
   const role = { resolver: permissionedResolver, agent: cfg.agent, recordName: pins.recordName, key: pins.key };
 
   /**
-   * Registration and its addr record are independent txs, so they are sent
-   * back to back and mine together (~1 block, not 2). Either order is safe:
-   * until both land the guard sees "unregistered" or "no address" and refuses.
+   * A fresh session's registration and its addr record are independent txs, so
+   * they are sent back to back and mine together (~1 block, not 2). Either order
+   * is safe: until both land the guard sees "unregistered" or "no address" and
+   * refuses, and a failure of either surfaces as an error (502), never a session.
    */
   async function registerResolving(label: string, to: Hex): Promise<{ txHash: Hex }> {
     const [reg] = await Promise.all([
@@ -121,7 +122,7 @@ export function createSepoliaDeps(cfg: LiveConfig): LiveDeps {
     guard,
     reader,
     store,
-    agent: createPaymentAgent({ guard }),
+    agent: createPaymentAgent({ guard: fileUnderPaidName(guard, pending), rethrow: isApiError }),
     parent,
     chainId: cfg.chainId,
     owner: cfg.deployer,
@@ -129,15 +130,14 @@ export function createSepoliaDeps(cfg: LiveConfig): LiveDeps {
     signAsOwner: (message) => ownerAccount.signMessage!({ message }),
     register: registerResolving,
     /**
-     * Same flip as ens demoRegistry.take, one block shorter: unregister first
-     * (the version ticks and the guard sees "unregistered"), then register to
-     * the burner and point its addr at the burner together. Every state in
-     * between is refused: unregistered, or a new version that no longer
-     * matches the pin, whatever the addr record says at that moment.
+     * ens demoRegistry.take: unregister (the version ticks), register to the
+     * burner, then point its addr at the burner, retrying the addr once and
+     * throwing PartialTakeError if it still fails. Three blocks, sequential.
      */
     async take(label, to) {
-      await registry.unregister(label);
-      return registerResolving(label, to);
+      const r = await registry.take(label, to, { ttlSec: DEFAULT_TTL_SEC });
+      // txHashes = [unregister?, register, setAddr]: the registration is the one before the addr record.
+      return { txHash: r.txHashes[r.txHashes.length - 2]! };
     },
     pinRole: {
       held: () => hasPinRole(publicClient, role),
