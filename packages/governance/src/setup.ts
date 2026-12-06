@@ -195,7 +195,7 @@ export async function setupGovernance(opts: SetupOptions): Promise<GovernanceDep
       executionSelector: GUARD_CONTROLLER_FUNCTION_SELECTORS.GUARD_CONFIG_BATCH_EXECUTE_SELECTOR as Hex,
       executionParams: guardConfigBatchExecutionParams(publicClient, guardDefs, guardActions),
       operationType: GUARD_CONTROLLER_OPERATION_TYPES.CONTROLLER_CONFIG_BATCH as Hex,
-      gasLimit: 3_000_000n,
+      gasLimit: 12_000_000n,
     });
     assertCompleted(receipt, account, 'guard config batch');
     txs.guardConfig = receipt.transactionHash;
@@ -252,7 +252,7 @@ export async function setupGovernance(opts: SetupOptions): Promise<GovernanceDep
       executionSelector: RUNTIME_RBAC_FUNCTION_SELECTORS.ROLE_CONFIG_BATCH_EXECUTE_SELECTOR as Hex,
       executionParams: roleConfigBatchExecutionParams(publicClient, rbacDefs, roleActions),
       operationType: RUNTIME_RBAC_OPERATION_TYPES.ROLE_CONFIG_BATCH as Hex,
-      gasLimit: 3_000_000n,
+      gasLimit: 12_000_000n,
     });
     assertCompleted(receipt, account, 'role config batch');
     txs.roleConfig = receipt.transactionHash;
@@ -275,7 +275,7 @@ export async function setupGovernance(opts: SetupOptions): Promise<GovernanceDep
       executionSelector: APPROVE_SELECTOR,
       executionParams: encodeAbiParameters(parseAbiParameters('address, uint256'), [gateAddr, maxUint256]),
       operationType: operationType(APPROVE_OPERATION),
-      gasLimit: 300_000n,
+      gasLimit: 2_000_000n,
     });
     assertCompleted(receipt, account, 'governed approve');
     txs.approveGate = receipt.transactionHash;

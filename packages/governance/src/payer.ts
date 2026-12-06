@@ -87,7 +87,7 @@ function decodeFailure(result: Hex | undefined, sdkName: string | undefined): { 
 export function createGovernedPayer(config: GovernedPayerConfig): GovernedPayer {
   const { publicClient, owner, agent, account, gate } = config;
   const decimals = config.decimals ?? 6;
-  const payGasLimit = config.payGasLimit ?? 500_000n;
+  const payGasLimit = config.payGasLimit ?? 2_000_000n;
 
   const isAllowed = (to: Hex) =>
     publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'pinned', args: [getAddress(to)] });
