@@ -26,6 +26,8 @@ export interface RefusalCardProps {
   /** Shown in the governance row when there was no on-chain attempt (governance omitted). */
   governanceNote?: string;
   explorer?: string;
+  /** Link party addresses to the explorer. Off for stand-in addresses that exist nowhere. */
+  linkParties?: boolean;
   /** Show the Pay new owner / Cancel actions. Off for a static hero. */
   actions?: boolean;
   onOverride?: () => void;
@@ -46,6 +48,7 @@ export function RefusalCard({
   governanceLabel = "Governed account",
   governanceNote,
   explorer = SEPOLIA,
+  linkParties = true,
   actions = false,
   onOverride,
   onCancel,
@@ -64,8 +67,8 @@ export function RefusalCard({
       </header>
 
       <dl className="divide-y divide-line px-5 text-[15px]">
-        <PartyRow term="Pinned owner" party={pinned} explorer={explorer} />
-        <PartyRow term="Owner now" party={current} explorer={explorer} emphasise />
+        <PartyRow term="Pinned owner" party={pinned} explorer={explorer} link={linkParties} />
+        <PartyRow term="Owner now" party={current} explorer={explorer} link={linkParties} emphasise />
         {reRegistrationTx && (
           <Row term="Re-registered in">
             <ChainLink value={reRegistrationTx} explorer={explorer} />
@@ -124,18 +127,24 @@ function PartyRow({
   term,
   party,
   explorer,
+  link,
   emphasise,
 }: {
   term: string;
   party: RefusalParty;
   explorer: string;
+  link: boolean;
   emphasise?: boolean;
 }) {
   return (
     <Row term={term}>
       <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <span className={cx("font-medium", emphasise ? "text-refuse" : "text-ink")}>{party.label}</span>
-        <ChainLink value={party.address} kind="address" explorer={explorer} label={short(party.address)} />
+        {link ? (
+          <ChainLink value={party.address} kind="address" explorer={explorer} label={short(party.address)} />
+        ) : (
+          <span className="font-mono text-[13px] text-ink">{short(party.address)}</span>
+        )}
         <span className="font-mono text-[13px] text-muted">version {party.version}</span>
       </span>
     </Row>

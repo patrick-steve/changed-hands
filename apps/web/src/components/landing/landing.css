@@ -269,7 +269,7 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 .lp-tested { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--ch-line); }
 .lp-tested__rows { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; padding: 0; list-style: none; }
 .lp-tested__rows li { display: flex; align-items: baseline; gap: 10px; }
-.lp-tested__n { font-size: 17px; font-weight: 500; color: var(--ch-ink); }
+.lp-tested__n { white-space: nowrap; font-size: 17px; font-weight: 500; color: var(--ch-ink); }
 .lp-tested__what { font-size: 15px; color: var(--ch-ink); }
 .lp-tested__cap { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: var(--ch-ink); max-width: 70ch; }
 .lp-tested__cap .link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

@@ -19,7 +19,7 @@ export function Tested() {
       <p className="lp-tested__cap">
         {TESTED.caption} Open source:{" "}
         <a className="link" href={GITHUB_HREF} target="_blank" rel="noreferrer">
-          github.com/patrick-steve/soter ↗
+          github.com/patrick-steve/soter
         </a>
       </p>
     </div>
