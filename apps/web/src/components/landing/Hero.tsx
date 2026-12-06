@@ -24,7 +24,7 @@ export function Hero() {
               </a>
             </div>
             <p className="lp-hero-note">
-              {CLAIMS.SEPOLIA.live ? "Real Sepolia transactions · " : ""}No wallet needed · About 60 seconds
+              {CLAIMS.DEMO_SEPOLIA.live ? "Real Sepolia transactions · " : ""}No wallet needed · About 60 seconds
               {CLAIMS.VIDEO.url && (
                 <>
                   {" · "}

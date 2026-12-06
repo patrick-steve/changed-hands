@@ -12,8 +12,13 @@ export const CLAIMS = {
     url: undefined as string | undefined,
   },
 
-  /** "Real Sepolia transactions" in the hero note: on once -a9 confirms the demo sends real Sepolia txs. */
+  /** The governed-account receipts are real Sepolia txs (label "Bloxchain · Sepolia"). On: -a9, 6 Dec. */
   SEPOLIA: {
+    live: true,
+  },
+
+  /** "Real Sepolia transactions" in the hero note, about the interactive demo: on at -a9's "DEMO LIVE". */
+  DEMO_SEPOLIA: {
     live: false,
   },
 
@@ -42,8 +47,22 @@ export const CLAIMS = {
     roleCall: "pay",
     body: "Your agent pays from a Bloxchain governed account that can pay through one rule only: the payee must be pinned. You approve a new payee once. After that, your agent pays them on its own. If the name changes hands, the contract rejects the payment on-chain, and only you can approve the new owner.",
     receipts: {
-      allowed: { detail: "COMPLETED", txHash: undefined as Hex | undefined },
-      rejected: { detail: "reverted: NotPinned(0xB0b0…0B0b)", txHash: undefined as Hex | undefined },
+      // -a9's governance evidence run on Sepolia, 6 Dec (1 MockUSDC each). Both txs succeed; the
+      // rejection is recorded on-chain by the account, so the label says rejected, not reverted.
+      allowed: {
+        amount: "1 MockUSDC",
+        payee: "0x…a11c",
+        note: "pinned payee",
+        detail: "COMPLETED",
+        txHash: "0x89e3420553d1c817596007e0fd284f076769dcf5d09f90a2e52cd0a73a24c514" as Hex | undefined,
+      },
+      rejected: {
+        amount: "1 MockUSDC",
+        payee: "0x…0b0b",
+        note: "not pinned",
+        detail: "rejected: NotPinned(0x…0b0b)",
+        txHash: "0x9eef429e605d687a7db5f2831936a5cb97bb9eac33b237712f077ac3ffa7106a" as Hex | undefined,
+      },
     },
   },
 

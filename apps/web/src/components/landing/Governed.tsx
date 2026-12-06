@@ -28,8 +28,8 @@ export function Governed() {
     );
   }
   const rows = [
-    { kind: "allowed" as const, to: "pinned owner", ...m4.receipts.allowed },
-    { kind: "rejected" as const, to: "changed hands", ...m4.receipts.rejected },
+    { kind: "allowed" as const, ...m4.receipts.allowed },
+    { kind: "rejected" as const, ...m4.receipts.rejected },
   ];
   return (
     <section className="section ground-surface" id="governed" aria-labelledby="governed-h">
@@ -63,8 +63,8 @@ export function Governed() {
                   <li key={r.kind}>
                     <Stamp kind={r.kind} />
                     <span className="lp-ledger__what">
-                      5 USDC to <span className="mono">alice-7k2q.soter-demo.eth</span>
-                      <span className="muted"> · {r.to}</span>
+                      {r.amount} to <span className="mono">{r.payee}</span>
+                      <span className="muted"> · {r.note}</span>
                     </span>
                     <span className="mono lp-ledger__detail">{r.detail}</span>
                     {r.txHash ? (
