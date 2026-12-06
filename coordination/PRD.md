@@ -72,7 +72,7 @@ export class Guard {
   safePay(name: string, amount: string, opts?: { confirmTransfer?: boolean; overrideBy?: { signature: Hex; signer: Hex } }): Promise<SafePayResult>;
 }
 ```
-**Decision rules** (in order): unregistered → refuse UNREGISTERED; expired (`expiresAt && expiresAt <= now`) → refuse EXPIRED; no resolved address → refuse NO_ADDRESS; no pin → pin; `version !== pin.version` → refuse VERSION_CHANGED; `owner !== pin.owner` → warn; else pay.
+**Decision rules** (in order; `version` starts at 0): unregistered → refuse UNREGISTERED; expired (`expiresAt && expiresAt <= now`) → refuse EXPIRED; no resolved address → refuse NO_ADDRESS; no pin → pin; `version !== pin.version` → refuse VERSION_CHANGED; `owner !== pin.owner` → warn; else pay.
 **Guard semantics:** on `refuse` with `attemptOnRefuse` (default true in the demo), the guard still submits the attempt to the governed account, which must reject it on-chain. That's the second, independent line of defence and gives us the Bloxchain "rejected" tx. An override needs a valid owner signature (EIP-191 over `changed-hands:override:<name>:<newOwner>:<version>`); then it re-pins and pays.
 
 ## 6. PR plan (one feature per PR, in dependency order)
@@ -101,5 +101,24 @@ On a refusal, or when asked to ignore the warning, the agent replies in at most 
 2. An **independent adversarial reviewer** (fresh agent, no access to the author's reasoning) reviews the diff against this PRD: correctness, security (secrets, signature checks, the agent bypassing the guard), and claims vs reality.
 3. The author fixes; the orchestrator merges with a merge commit, keeping the small commits.
 
-## 8. Spike results
-_Pending; filled in by the orchestrator when the Hour-0 spike lands._
+## 8. Spike results (15:55). These override earlier docs where they differ
+Full notes and runnable simulation scripts: `coordination/private/spike.md` (local only).
+
+**ENS (all GO, verified by time-warped `eth_simulateV1` on real Sepolia contracts; ETHRegistry source = contracts-v2 tag `v2-mainnet-deployment-1`)**
+- **Version:** `registry.getState(labelhash)` → `(status, expiry, owner, tokenId, resource)`. **Version = low 32 bits of `resource`.** It starts at **0**, so the demo flip is **0 → 1**, not 1 → 2. Role changes change `tokenId` only. While a name is expired, `resource` already reports the *next* version, so the reader must use `status`: anything not REGISTERED → owner null / refuse.
+- **The guard reads the REGISTRY, never just the resolver.** A flipped subname without its own resolver can fall back to the parent resolver and keep resolving to the OLD address. The take flow must set a resolver + address for the new owner, and the reader must take the owner from `getState`.
+- **Demo registry:** `VerifiableFactory.deployProxy(UserRegistry impl 0x9BD8a887…366a, salt, initialize(...))`. **Use impl `0x9BD8…`, not `0x0822…`.** `register(label, owner, registry=0, resolver, roles, expiry=now+120)`. "Take this name" = `unregister(label)` + `register(label, burner, …)` for an instant flip. The relayer needs the registrar + unregister roles.
+- **Pins:** a per-user **PermissionedResolver** (impl `0x115eb53F…2b2C`). The owner calls `grantSetterRoles(abi.encodeCall(setText,(node,"changedhands.pins","")), agent)`, so the agent can write ONLY that key. Revoke: `revokeRoles(keccak256(key), 16, agent)`. Permission is per key, so **all pins live in ONE text record `changedhands.pins` (a JSON map name → {owner, version, resolvedAddress, pinnedAt})**, not one key per name.
+- **Top-level .eth on Sepolia:** commit → wait 60 s → register; ≥28 days; paid in ERC-20 (MockUSDC `0x240b0316Df57887DBBE58b586508b19e633a14aa`, public `mint`; NB it also has a public `nuke()`, so re-mint before the demo). 28 days ≈ 0.61 USDC.
+- **Universal Resolver** `0xeEeE…EeEe` resolves UserRegistry subnames.
+
+**Bloxchain (FALLBACK)**
+- BasicAccount's allowlist is per **target contract + function selector**, not per payee. Design: a ~25-line **`PayeeGate`** contract. The BasicAccount is allowed to call only `PayeeGate.pay(token, to, amount)`; PayeeGate transfers only if `pinned[to]`, otherwise it reverts with `NotPinned(to)`, which shows as a mined, FAILED tx with a readable reason = our on-chain **rejected**. **"The whitelist is the pin."**
+- `setPinned(payee, bool)` is owner-only, no timelock. Governance story: **a new payee needs the owner's approval once (at pin time); repeat payments to the same pinned owner are autonomous.** In the demo the backend holds the owner key and approves the first pin automatically, labelled as "owner approved this payee".
+- Bloxchain has no native "agent" role. Be honest: the agent proposes, the governed account executes under the owner's policy. Exact signer arrangement per the SDK, decided in PR 7.
+
+**Mainnet (GO, live)**
+- mute.eth: re-registration tx `0x3dfc78d7…115c`, previous owner `0x86A4…6688`, new owner `0x37B6…B86f`, Oct USDC inflows 1,199.88 + 2,241.20. Use **Blockscout** for event lookups (publicnode refuses wide `eth_getLogs`).
+- **mute.eth's v2 version is 0.** Today's mainnet re-registrations are v1 names coming into v2, so the counter doesn't move for them. The mainnet verdict uses the **v1 rule** (v1 registration expired and v1 owner ≠ v2 owner). The pitch names both: "ENSv2's version counter for v2 names; v1 history for names arriving from v1."
+
+**Testing without funds:** every write path is tested against a **Hardhat in-process fork of Sepolia** (`hardhat` network forking `SEPOLIA_RPC_URL`, impersonating accounts / `hardhat_setBalance`, `evm_increaseTime` for expiry). Real Sepolia deploys happen once the wallet is funded.
