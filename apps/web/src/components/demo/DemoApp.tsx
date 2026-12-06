@@ -1,0 +1,117 @@
+// The /demo page: "Steal Alice's name." A wallet-free loop judges run themselves.
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { onMockChange, type MockMode } from "./api";
+import { COPY } from "./copy";
+import { Conversation, StepRail } from "./Conversation";
+import { Mainnet } from "./Mainnet";
+import { Rail } from "./Rail";
+import { StealView } from "./StealView";
+import { useDemo, type Demo } from "./useDemo";
+import { Button, RetryNote, Skeleton, cx } from "./ui";
+
+function MockBadge() {
+  const [mode, setMode] = useState<MockMode>("off");
+  useEffect(() => onMockChange(setMode), []);
+  if (mode === "off") return null;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-sm border border-warn bg-warn-tint px-2 py-1 font-mono text-[12px] font-medium text-warn"
+      title={mode === "local" ? "In-browser mock (dev only): the API routes are not running." : "The API is serving mock data: hashes are not real."}
+    >
+      MOCK DATA{mode === "local" ? " · local" : ""}
+    </span>
+  );
+}
+
+/** Mobile-only: the version and owner stay in view while scrolling the conversation. */
+function MobileStatus({ demo }: { demo: Demo }) {
+  const s = demo.nameState;
+  if (!s) return null;
+  const you = demo.ownerLabel(s.owner) === "You";
+  return (
+    <div className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-3 border-b border-line bg-paper/95 px-5 py-2 backdrop-blur-sm lg:hidden">
+      <span className="min-w-0 truncate font-mono text-[13px] text-ink">{s.name}</span>
+      <span className="flex shrink-0 items-baseline gap-2 text-[13px]">
+        <span className={cx("font-medium", you ? "text-refuse" : "text-ink")}>{you ? "You" : "Alice"}</span>
+        <span className="text-muted">version</span>
+        <span className={cx("font-mono text-[17px] font-medium", you ? "text-refuse" : "text-ink")}>{s.version}</span>
+      </span>
+    </div>
+  );
+}
+
+function Loop() {
+  const demo = useDemo();
+  return (
+    <main id="main" className="mx-auto w-full max-w-[1240px] px-5 pb-20 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 py-5">
+        <Link href="/" className="text-[15px] font-medium text-ink">
+          Changed Hands
+        </Link>
+        <div className="flex items-center gap-3">
+          <MockBadge />
+          <span className="text-[13px] text-muted">Sepolia · no wallet needed</span>
+        </div>
+      </header>
+
+      <section className="pb-8 pt-6 sm:pt-10">
+        <h1 className="font-display text-[clamp(40px,6vw,72px)] font-normal leading-[1.02] tracking-[-0.045em] text-ink">{COPY.h1}</h1>
+        <p className="mt-4 max-w-[58ch] text-[17px] leading-relaxed text-muted sm:text-[18px]">{COPY.sub}</p>
+      </section>
+
+      <MobileStatus demo={demo} />
+
+      {demo.boot === "error" ? (
+        <div className="max-w-xl py-6">
+          <RetryNote
+            title="Couldn't start your demo name."
+            detail={`${demo.bootError ?? ""} Sepolia or the server may be busy.`}
+            onRetry={() => demo.actions.boot()}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+          <div className="min-w-0">
+            <div className="mb-6 border-b border-line pb-4">
+              <StepRail demo={demo} />
+            </div>
+            {demo.boot === "loading" ? (
+              <div className="space-y-3" aria-label="Creating your demo name">
+                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-6 w-full max-w-[34rem]" />
+                <Skeleton className="h-6 w-2/3 max-w-[28rem]" />
+                <p className="pt-2 text-[13px] text-muted">Creating a fresh demo name for you on Sepolia.</p>
+              </div>
+            ) : (
+              <Conversation demo={demo} />
+            )}
+          </div>
+          <aside aria-label="Live state" className="lg:sticky lg:top-6 lg:self-start">
+            <Rail demo={demo} />
+          </aside>
+        </div>
+      )}
+
+      <div className="mt-16">
+        <Mainnet />
+      </div>
+
+      <footer className="mt-16 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-[13px] text-muted">
+        <span>Changed Hands · ETHGlobal Agentic Markets · ENS · Bloxchain</span>
+        {demo.boot === "ready" && (
+          <Button variant="ghost" className="min-h-11 text-[13px] text-muted" onClick={() => demo.actions.boot(true)}>
+            Start over with a new name
+          </Button>
+        )}
+      </footer>
+    </main>
+  );
+}
+
+export function DemoApp({ steal }: { steal?: string }) {
+  if (steal) return <StealView name={steal} />;
+  return <Loop />;
+}
