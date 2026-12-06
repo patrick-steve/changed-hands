@@ -58,5 +58,7 @@ Errors: `{ error: string }` with a 4xx/5xx status. The UI must show a friendly r
 
 ## Implementation notes
 - Routes live in `apps/web/src/app/api/*/route.ts`; each validates input (400 `{ error }`) and calls one method on `DemoBackend` (`apps/web/src/lib/api/backend.ts`). The live backend implements that interface; no route changes needed.
-- Status codes: 400 bad body/query, 404 unknown demo name, 500 unexpected, 501 live backend not wired yet (`DEMO_MOCK=0` before it lands).
-- Mock (`apps/web/src/lib/api/mock.ts`): in-memory per server process, 300–900 ms artificial latency, random 32-byte tx hashes. Override pays the amount of the last pay attempt (5 if none). mute.eth, `/api/check` and `/api/stats` values are placeholders marked MOCK.
+- Status codes: 400 bad body/query, 404 unknown demo name, 405 unsupported method (`{ error }` plus an `Allow` header), 409 override when the name has not changed hands since its pin, 500 unexpected, 501 live backend not wired yet (`DEMO_MOCK=0` before it lands). A guard refusal is **not** an error: it is a 200 `PayResult` with `verdict: 'refused'`.
+- **Mock state is per server instance.** The mock keeps demo names in memory in one server process (shared across routes and dev hot reloads). It is **not** shared across serverless instances and is lost on restart, so a request that lands on another instance gets 404 for the name. The live backend derives state from the chain (ENSv2 owner and version, pin records), so it has no such limit.
+- Mock override accepts any non-empty `0x` hex string as `signature` (or `'demo-owner'`); it does not verify the signature. The live backend verifies it against the owner.
+- Mock details (`apps/web/src/lib/api/mock.ts`): 300–900 ms artificial latency, random 32-byte tx hashes, versions start at 0. Override pays the amount of the last pay attempt (5 if none). mute.eth, `/api/check` and `/api/stats` values are placeholders marked MOCK.
