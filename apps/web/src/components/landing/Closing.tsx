@@ -47,7 +47,7 @@ export function Closing() {
                 Soter
               </a>
               <p className="footer__lede">
-                A payment guard for AI agents that pay ENS names. Built at ETHGlobal Agentic Markets for the ENS and
+                Soter, a payment guard for AI agents that pay ENS names. Built at ETHGlobal Agentic Markets for the ENS and
                 Bloxchain tracks.
               </p>
             </div>

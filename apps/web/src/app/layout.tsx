@@ -27,18 +27,18 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "Soter: a payment guard for AI agents that pay ENS names",
   description:
-    "About 75 expired ENS names change hands every day. Soter stops your agent from paying the new owner by accident and asks you first.",
+    "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
   applicationName: "Soter",
   openGraph: {
-    title: "Soter: names change hands. Your agent notices.",
-    description: "A payment guard for AI agents that pay ENS names.",
+    title: "Soter. Names change hands. Your agent notices.",
+    description: "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
     siteName: "Soter",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Soter: names change hands. Your agent notices.",
-    description: "A payment guard for AI agents that pay ENS names.",
+    title: "Soter. Names change hands. Your agent notices.",
+    description: "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
   },
 };
 
