@@ -6,7 +6,9 @@
  *   pnpm --filter @changed-hands/governance demo:sepolia
  *
  * Run setup-governance.ts first. Optional env: DEMO_PINNED_PAYEE, DEMO_UNPINNED_PAYEE, DEMO_AMOUNT.
- * Appends the hashes to deployments/sepolia-governance.json under `demo`.
+ * Appends the hashes to deployments/sepolia-governance.json under `demo`, only if the first payment is
+ * allowed and the second is rejected with NotPinned; exits non-zero otherwise. A payment that fails for
+ * any other reason throws GovernedPaymentFailedError, which also exits non-zero.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -45,6 +47,15 @@ const allowed = await payer.pay(pinned, amount);
 console.log(`ALLOWED  ${allowed.status}/${allowed.reason} record #${allowed.bloxTxId}: ${link(allowed.txHash)}`);
 const rejected = await payer.pay(unpinned, amount);
 console.log(`REJECTED ${rejected.status}/${rejected.reason} record #${rejected.bloxTxId}: ${link(rejected.txHash)}`);
+
+// Only write evidence that shows what the prize asks for: one allowed and one NotPinned rejection.
+if (allowed.status !== 'allowed' || rejected.status !== 'rejected' || rejected.reason !== 'NotPinned') {
+  console.error(
+    `demo did not produce allowed + rejected/NotPinned (got ${allowed.status}/${allowed.reason} and ` +
+      `${rejected.status}/${rejected.reason}); not writing ${out}`,
+  );
+  process.exit(1);
+}
 
 deployment.demo = {
   pinned,
