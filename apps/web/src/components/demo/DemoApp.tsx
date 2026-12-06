@@ -53,7 +53,7 @@ function BootWait() {
   }, []);
   return (
     <p className="pt-2 text-[13px] text-muted" role="status">
-      Creating a fresh demo name for you. This can take half a minute.{" "}
+      Creating a fresh demo name for you. This can take up to a minute.{" "}
       <span className="font-mono tabular-nums">{s} s</span>
     </p>
   );
