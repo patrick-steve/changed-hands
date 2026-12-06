@@ -1,0 +1,181 @@
+// Guard: the only way a Changed Hands agent pays a name.
+// It reads the name, asks the pure decide() what to do, and drives the pin store
+// and the governed account accordingly. All I/O is injected; nothing here touches
+// the network directly.
+import { decide, normalizeName, sameAddress } from './decide';
+import type {
+  Decision,
+  GuardDeps,
+  Hex,
+  NameReader,
+  NameSnapshot,
+  PayOutcome,
+  Payer,
+  Pin,
+  PinStore,
+  SafePayOptions,
+  SafePayResult,
+} from './types';
+
+/** Thrown when the governed account allows a payment the guard refused. Funds may have moved: alert loudly. */
+export class GuardInvariantError extends Error {
+  override readonly name = 'GuardInvariantError';
+}
+
+/** Thrown when an override is missing a valid owner signature. Nothing is paid. */
+export class OverrideRejectedError extends Error {
+  override readonly name = 'OverrideRejectedError';
+}
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+const systemClock = () => Math.floor(Date.now() / 1000);
+
+type Base = Omit<SafePayResult, 'verdict'>;
+
+export class Guard {
+  private readonly reader: NameReader;
+  private readonly store: PinStore;
+  private readonly payer: Payer;
+  private readonly clock: () => number;
+  private readonly attemptOnRefuse: boolean;
+  private readonly overrideSigner: Hex | undefined;
+
+  constructor(deps: GuardDeps) {
+    this.reader = deps.reader;
+    this.store = deps.store;
+    this.payer = deps.payer;
+    this.clock = deps.clock ?? systemClock;
+    this.attemptOnRefuse = deps.attemptOnRefuse ?? true;
+    this.overrideSigner = deps.overrideSigner;
+  }
+
+  async safePay(name: string, amount: string, opts: SafePayOptions = {}): Promise<SafePayResult> {
+    const key = normalizeName(name);
+    if (!key) throw new Error('safePay: name is required');
+
+    const nowSec = this.clock();
+    const [current, pin] = await Promise.all([this.reader.read(key), this.store.get(key)]);
+    const decision = decide(pin, current, nowSec);
+    const base: Base = { decision, reason: decision.reason, pin, current };
+    if (decision.kind === 'refuse' && decision.code === 'VERSION_CHANGED' && current.registrationTx) {
+      base.reRegistrationTx = current.registrationTx;
+    }
+
+    if (opts.overrideBy) {
+      // Fail closed until owner-signature verification exists.
+      throw new OverrideRejectedError('Overrides are not supported by this guard');
+    }
+
+    switch (decision.kind) {
+      case 'pin':
+        return this.pinAndPay(base, key, current, amount, nowSec);
+      case 'pay':
+        return this.payPinned(base, key, current, pin, amount, nowSec);
+      case 'warn':
+        if (!opts.confirmTransfer) return { ...base, verdict: 'warn' };
+        return this.pinAndPay(base, key, current, amount, nowSec);
+      case 'refuse':
+        return this.refuse(base, key, current, pin, decision, amount);
+    }
+  }
+
+  /** Pin the current owner/version, allowlist the resolved address, then pay it. */
+  private async pinAndPay(base: Base, key: string, current: NameSnapshot, amount: string, nowSec: number): Promise<SafePayResult> {
+    const { owner, to } = payable(current);
+    const result: Base = { ...base };
+    await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
+    result.allow = { to, ...(await this.payer.allow(to)) };
+    return settle(result, await this.payer.pay(to, amount), to, amount);
+  }
+
+  /** Same owner, same version. If the owner rotated its address, allowlist and re-pin the new one first. */
+  private async payPinned(
+    base: Base,
+    key: string,
+    current: NameSnapshot,
+    pin: Pin | null,
+    amount: string,
+    nowSec: number,
+  ): Promise<SafePayResult> {
+    const { owner, to } = payable(current);
+    const result: Base = { ...base };
+    if (!pin || !sameAddress(pin.resolvedAddress, to)) {
+      await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
+      result.allow = { to, ...(await this.payer.allow(to)) };
+    }
+    return settle(result, await this.payer.pay(to, amount), to, amount);
+  }
+
+  /**
+   * Write a pin, tolerating failure. A failed write (e.g. the owner revoked the
+   * agent's pin-writing role) is reported in `pinWrite` rather than thrown, and the
+   * payment still goes ahead: the payee was verified against a fresh read just now,
+   * so paying it is safe. What the user loses is the record for *next* time, and
+   * the result says so. `pin` in the result stays whatever the store still holds.
+   */
+  private async writePin(result: Base, pin: Pin): Promise<void> {
+    try {
+      const { txHash } = await this.store.put(pin);
+      result.pinWrite = txHash ? { txHash } : {};
+      result.pin = pin;
+    } catch (e) {
+      result.pinWrite = { failed: true, error: errorMessage(e) };
+    }
+  }
+
+  /**
+   * Refuse: never allowlist anything. Optionally submit the attempt anyway so the
+   * governed account rejects it on-chain, an independent second line of defence.
+   */
+  private async refuse(
+    base: Base,
+    key: string,
+    current: NameSnapshot,
+    pin: Pin | null,
+    decision: Extract<Decision, { kind: 'refuse' }>,
+    amount: string,
+  ): Promise<SafePayResult> {
+    const target = current.resolvedAddress;
+    const skip =
+      !this.attemptOnRefuse ||
+      !target ||
+      // The pinned address is legitimately on the allowlist, so an "attempt" to it
+      // would really pay. E.g. a lapsed name that still resolves to the old owner.
+      sameAddress(target, pin?.resolvedAddress);
+    if (skip) return { ...base, verdict: 'refused' };
+
+    const outcome = await this.payer.pay(target, amount);
+    if (outcome.status === 'allowed') {
+      throw new GuardInvariantError(
+        `CRITICAL: the governed account ${outcome.account} allowed a payment of ${amount} to ${target} ` +
+          `for ${key} (tx ${outcome.txHash}), but the guard refused it (${decision.code}: ${decision.reason}). ` +
+          `The allowlist must not include the new owner's address.`,
+      );
+    }
+    return { ...base, verdict: 'refused', governance: outcome };
+  }
+}
+
+/** decide() only returns pin/pay/warn for snapshots with an owner and an address; assert it for the types. */
+function payable(current: NameSnapshot): { owner: Hex; to: Hex } {
+  if (!current.owner || !current.resolvedAddress) {
+    throw new Error(`Guard: ${current.name} has no owner or resolved address to pay`);
+  }
+  return { owner: current.owner, to: current.resolvedAddress };
+}
+
+function settle(result: Base, outcome: PayOutcome, to: Hex, amount: string): SafePayResult {
+  if (outcome.status === 'allowed') {
+    return { ...result, verdict: 'paid', governance: outcome, payment: { txHash: outcome.txHash, amount, to } };
+  }
+  const why = outcome.reason ? ` (${outcome.reason})` : '';
+  return {
+    ...result,
+    verdict: 'refused',
+    governance: outcome,
+    reason: `${result.reason}, but the governed account rejected the payment on-chain${why}`,
+  };
+}
