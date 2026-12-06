@@ -8,7 +8,7 @@ export const DESCRIPTION =
 
 export const STORY = {
   hero: {
-    pill: "For AI agents paying ENS names",
+    pill: "For AI agents that pay ENS names (usernames like alice.eth)",
     lede: "You pay alice.eth every month. Say Alice forgets to renew and a stranger registers the name. Your AI agent keeps paying alice.eth, now to the stranger. Soter stops that payment and asks you.",
     secondary: "How Soter stops it",
   },
@@ -25,16 +25,16 @@ export const STORY = {
   },
 
   why: {
-    title: "This happens about 75 times a day.",
+    title: "About 75 expired .eth names get a new owner every day.",
     lede: "When an ENS name expires, anyone can register it. Most go to someone new. People sometimes notice the new address. Agents don't: they pay “the same as last time”.",
     figures: [
       { value: "~75", label: "expired .eth names re-registered every day" },
       { value: "96%", label: "went to someone new, where the old owner is on record" },
-      { value: "2,633", label: "payments already sent to a name's new owner, ~$1.9K on average" },
+      { value: "2,633", label: "payments already sent to a name's new owner: about $5M in total (~$1.9K each)" },
     ],
     source:
       "Re-registrations: our count of ENSv2 mainnet registrations, 27 Oct to 5 Dec 2026. Payments: Muzammil et al., ACM IMC 2024.",
-    receiptEyebrow: "It already happened",
+    receiptEyebrow: "Re-registered on 5 Dec",
   },
 
   how: {
@@ -53,6 +53,9 @@ export const STORY = {
   tryIt: {
     title: "Check any name you pay.",
     lede: "Type any .eth name. Soter reads its history from Ethereum mainnet and tells you if it changed hands.",
+    /** -a9, judge review: from /api/check?name=rate.eth (re-registered 29 Nov 2026 UTC). The API's premiumEth
+     *  moves with the ETH price (5.59 to 5.66 on 7 Dec), so the page rounds it. */
+    example: "rate.eth was re-registered on 29 Nov with a premium of about 5.6 ETH: someone paid extra to take it early.",
   },
 
   demo: {
