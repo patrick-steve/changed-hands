@@ -52,6 +52,7 @@ export const permissionedResolverAbi = parseAbi([
   'function setText(bytes name, string key, string value)',
   'function grantSetterRoles(bytes setter, address account) returns (bool)',
   'function revokeRoles(uint256 resource, uint256 roleBitmap, address account) returns (bool)',
+  'function grantRootRoles(uint256 roleBitmap, address account) returns (bool)',
   'function roles(uint256 resource, address account) view returns (uint256)',
   'function hasRootRoles(uint256 roleBitmap, address account) view returns (bool)',
   'function resolve(bytes name, bytes data) view returns (bytes)',
