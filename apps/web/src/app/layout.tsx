@@ -43,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-radius="sharp" className={`${epilogue.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" data-radius="sharp" suppressHydrationWarning className={`${epilogue.variable} ${jetbrainsMono.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );
