@@ -66,7 +66,7 @@ function Mute() {
             <dt className="text-[13px] text-muted">Re-registered by</dt>
             <dd className="flex flex-wrap items-baseline gap-x-3">
               <ChainLink value={data.newOwner} kind="address" explorer={MAINNET} />
-              {data.reRegisteredTx && <ChainLink value={data.reRegisteredTx} explorer={MAINNET} label="re-registration tx" />}
+              {data.reRegisteredTx && <ChainLink value={data.reRegisteredTx} explorer={MAINNET} prefix="re-registration tx" />}
             </dd>
           </div>
         )}
@@ -156,7 +156,7 @@ function Check() {
                   </span>
                 )}
                 {res.reRegisteredAt && <span>re-registered {day(res.reRegisteredAt)}</span>}
-                {res.reRegisteredTx && <ChainLink value={res.reRegisteredTx} explorer={MAINNET} label="tx" />}
+                {res.reRegisteredTx && <ChainLink value={res.reRegisteredTx} explorer={MAINNET} prefix="tx" />}
               </p>
             )}
           </div>

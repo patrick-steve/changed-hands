@@ -98,7 +98,7 @@ export function StealView({ name }: { name: string }) {
               <span>
                 you: <ChainLink value={took.newOwner} kind="address" />
               </span>
-              <ChainLink value={took.txHash} label="re-registration tx" />
+              <ChainLink value={took.txHash} prefix="re-registration tx" />
             </p>
           </>
         ) : alreadyTaken ? (
