@@ -69,9 +69,13 @@ const liveBackend: DemoBackend = {
   stats: async () => liveBackendNotWired(),
 };
 
-/** The backend every route dispatches to. */
-export function getBackend(): DemoBackend {
-  if (!isMockEnabled()) return liveBackend;
+/** The in-memory mock, regardless of DEMO_MOCK (used by MAINNET_MOCK=1). */
+export function getMockBackend(): DemoBackend {
   mockBackend ??= createMockBackend();
   return mockBackend;
+}
+
+/** The backend every route dispatches to. */
+export function getBackend(): DemoBackend {
+  return isMockEnabled() ? getMockBackend() : liveBackend;
 }
