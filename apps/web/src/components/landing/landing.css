@@ -331,3 +331,9 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 /* the tested strip on the brand band: the band's own ink and lines */
 .lp-demo-cta .lp-tested { border-top-color: var(--line); }
 .lp-demo-cta :is(.lp-tested__n, .lp-tested__what, .lp-tested__cap) { color: var(--ink); }
+/* desktop: under the hood (ENSv2 + pins lines) and the governed account (receipts with tx links) hold more
+   than one 1440x900 screen; they keep the screen as a minimum and grow, as the kit does below 1280,
+   so neither runs into the next section */
+@media (min-width: 1280px) {
+  main > section:is(#builders, #governed) { height: auto; min-height: calc(var(--h, 1) * 100vh); min-height: calc(var(--h, 1) * 100svh); }
+}
