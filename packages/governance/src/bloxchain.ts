@@ -50,7 +50,7 @@ export interface MetaTxRequest {
   operationType: Hex;
   /** Gas the account forwards to the target call. */
   gasLimit: bigint;
-  /** Outer gas on top of `gasLimit` (signature check, record, events). Default 2M. */
+  /** Outer gas on top of `gasLimit` (signature check, record, events). Default 8M. */
   overheadGas?: bigint;
 }
 
@@ -59,7 +59,7 @@ export interface MetaTxRequest {
  * Glamsterdam repricing costs several times more for new storage, so leave generous headroom.
  * Unused gas is not charged.
  */
-export const DEFAULT_OVERHEAD_GAS = 2_000_000n;
+export const DEFAULT_OVERHEAD_GAS = 8_000_000n;
 
 export interface MetaTxResult {
   hash: Hex;
