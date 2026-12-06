@@ -54,7 +54,7 @@ export function StealView({ name }: { name: string }) {
 
   return (
     <main id="main" className="mx-auto flex min-h-[100svh] max-w-md flex-col px-5 pb-10 pt-8">
-      <p className="text-[13px] text-muted">Changed Hands · live demo on Sepolia</p>
+      <p className="text-[13px] text-muted">Soter · live demo on Sepolia</p>
       <h1 className="mt-3 font-display text-[40px] leading-[1.05] tracking-[-0.04em] text-ink">
         {took ? "It's yours." : "Steal this name."}
       </h1>

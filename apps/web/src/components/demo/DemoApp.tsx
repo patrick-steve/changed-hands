@@ -49,7 +49,7 @@ function Loop() {
     <main id="main" className="mx-auto w-full max-w-[1240px] px-5 pb-20 sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
         <Link href="/" className="text-[15px] font-medium text-ink">
-          Changed Hands
+          Soter
         </Link>
         <div className="flex items-center gap-3">
           <MockBadge />
@@ -100,7 +100,7 @@ function Loop() {
       </div>
 
       <footer className="mt-16 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-[13px] text-muted">
-        <span>Changed Hands · ETHGlobal Agentic Markets · ENS · Bloxchain</span>
+        <span>Soter · ETHGlobal Agentic Markets · ENS · Bloxchain</span>
         {demo.boot === "ready" && (
           <Button variant="ghost" className="min-h-11 text-[13px] text-muted" onClick={() => demo.actions.boot(true)}>
             Start over with a new name

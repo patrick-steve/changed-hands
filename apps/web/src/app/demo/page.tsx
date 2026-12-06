@@ -5,7 +5,7 @@ import { DemoApp } from "@/components/demo/DemoApp";
 import "./demo.css";
 
 export const metadata: Metadata = {
-  title: "Steal Alice's name · Changed Hands live demo",
+  title: "Steal Alice's name · Soter live demo",
   description:
     "Take an ENS name from Alice, then watch your AI agent refuse to pay you. Real Sepolia transactions, no wallet needed.",
 };
