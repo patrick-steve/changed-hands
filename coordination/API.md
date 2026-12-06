@@ -90,3 +90,29 @@ Code: `apps/web/src/lib/api/live/` (`backend.ts` route semantics, `wiring.ts` Se
 - **Off-chain notes.** Owner, version, expiry and pins always come from the chain, so a request on another instance still works. **Shared via Redis** when configured (same env as the mock; best-effort, `soter:live:<field>:<name>`, 2 h TTL, a Redis failure falls back to this instance's memory and never fails a route): the last pay amount per name (what override pays, default 5) and the latest take tx and pin record tx (shown as links). **Per instance on purpose** (lost on restart, not shared): in-flight txs (`pendingTx`, a progress hint), the in-flight override set (fast 409 on one instance; two overrides for one name on different instances at the same moment are caught only if the first re-pin is on chain before the second's in-lock check, since the Guard lock is per instance), the pin-role re-grant dedupe, rate limits (soft), and the Guard lock, per-key send queues and viem nonce manager (they serialise one instance only: two instances sending with one key at the same moment can collide on a nonce, a 502 that can be retried).
 - **One Guard per server instance:** its lock serialises this instance's payments, so concurrent visitors' pays queue behind each other.
 - **Latency** (Sepolia ~12 s blocks, receipts polled every 1 s, each route `maxDuration = 120`): state ~1 s (reads only); session ~1 block (register + addr record sent back to back; + role re-grant in the same block when needed); take ~3 blocks (unregister → register → addr record, ~40 s); later pay or refused pay ~1 block (governed payment or on-chain rejection); first pay and override ~3 blocks (pin record → owner approval → payment, sequential by guard design; measured 53 s on Sepolia); revoke ~1 block; agent = its pay + up to 20 s of model time. The demo client allows 115 s for POSTs and polls `/api/state` for `pendingTx` meanwhile.
+
+## Public check API
+
+`GET /api/check?name=<label>.eth` is public, read-only and open to any origin (`Access-Control-Allow-Origin: *`, with an `OPTIONS` preflight), so no-code tools, other agents and web apps can call it directly. It reads Ethereum mainnet and is CDN-cached for 5 minutes.
+
+```sh
+curl "https://soter-roan.vercel.app/api/check?name=rate.eth"
+# {"name":"rate.eth","changedHands":true,"previousOwner":"0x0C8b…","newOwner":"0xF4BF…",
+#  "reRegisteredTx":"0x0047…","reRegisteredAt":1795995251000,"premiumEth":"5.658833"}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | The normalised name checked |
+| `changedHands` | `true` if it expired and was re-registered by someone new. If so, don't pay it by name without asking the user |
+| `previousOwner` | Owner before the re-registration (omitted when unknown or unchanged) |
+| `newOwner` | Owner after the re-registration |
+| `reRegisteredTx` | Mainnet tx hash of the re-registration |
+| `reRegisteredAt` | Re-registration time, epoch **milliseconds** |
+| `premiumEth` | Approximate premium the new owner paid, in ETH at today's price |
+
+Errors are `{ "error": "<sentence>" }`: 400 not a `.eth` second-level name, 404 never registered, 503 mainnet data source busy (retry).
+
+Also built on the same check:
+- **Share page** `/check/<name>`, e.g. https://soter-roan.vercel.app/check/rate.eth: the verdict as a server-rendered page whose link preview carries the verdict.
+- **Remote MCP server** `POST /api/mcp` (Streamable HTTP, spec 2025-06-18, stateless, JSON responses): one read-only tool, `check_ens_name { name }`, returning a plain-English verdict as text plus the fields above as `structuredContent` (`isError: true` with a friendly sentence on invalid names or upstream failure). Add `https://soter-roan.vercel.app/api/mcp` as a custom connector in Claude (Settings → Connectors → Add custom connector).
