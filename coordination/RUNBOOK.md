@@ -29,4 +29,4 @@ Leave `RELAYER_ADDRESS` unset (the relayer must be the deployer). The setup take
 
 **4. Flip it on:** set `DEMO_MOCK=0` (Vercel env, then redeploy; or `DEMO_MOCK=0 pnpm --filter web dev`). Check: `POST /api/session` returns an `alice-xxxx.<parent>` name and no `x-demo-mock` header. Keep the governed account funded with MockUSDC; a payment that fails for lack of funds is a 502, never shown as a refusal.
 
-**Notes:** revoke is global for the demo agent and is restored by the next session. Routes have `maxDuration = 60`; a first pay, an override and a take each take ~3 Sepolia blocks. Write routes are rate limited per IP and globally (429). Roll back instantly by unsetting `DEMO_MOCK`.
+**Notes:** revoke is global for the demo agent and is restored by the next session. Routes have `maxDuration = 120`; a first pay, an override and a take each take ~3 Sepolia blocks. Write routes are rate limited per IP and globally (429). Roll back instantly by unsetting `DEMO_MOCK`.

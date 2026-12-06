@@ -12,6 +12,10 @@ export interface WriteDeps {
   walletClient: EnsWalletClient;
   /** Defaults to the addresses for the wallet client's chain. */
   addresses?: EnsV2Addresses;
+  /** Re-simulations after a revert that follows our own recent write (stale RPC backend). Default 3. */
+  staleRetries?: number;
+  /** Wait before each such re-simulation, ms. Default 2500 (about a Sepolia block catching up). */
+  staleDelayMs?: number;
 }
 
 export class TxRevertedError extends Error {
@@ -41,18 +45,44 @@ export interface WriteRequest {
 }
 
 /**
+ * When each wallet last mined a write. Public RPCs are load balanced: right
+ * after our tx is mined, the next call can land on a backend that is a block
+ * behind and simulate against stale state (seen on Sepolia: take's register
+ * reverted LabelAlreadyRegistered just after its own unregister).
+ */
+const lastWriteAt = new WeakMap<object, number>();
+const STALE_WINDOW_MS = 30_000;
+const STALE_RETRIES = 3;
+const STALE_DELAY_MS = 2_500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
  * Simulate first so a revert surfaces as a decoded viem error (e.g.
  * EACUnauthorizedAccountRoles) before any gas is spent, then send and wait.
  */
 export async function write(deps: WriteDeps, req: WriteRequest): Promise<Hex> {
   const { publicClient, walletClient } = deps;
-  const { request } = await publicClient.simulateContract({
+  const params = {
     ...req,
     account: walletClient.account,
     chain: walletClient.chain,
-  } as Parameters<PublicClient['simulateContract']>[0]);
-  const hash = await walletClient.writeContract(request as Parameters<EnsWalletClient['writeContract']>[0]);
+  } as Parameters<PublicClient['simulateContract']>[0];
+  let simulated: Awaited<ReturnType<PublicClient['simulateContract']>>;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      simulated = await publicClient.simulateContract(params);
+      break;
+    } catch (e) {
+      const recent = Date.now() - (lastWriteAt.get(walletClient) ?? 0) < STALE_WINDOW_MS;
+      // A missing role is never stale state: fail at once.
+      const permanent = /EACUnauthorized/.test(String((e as Error)?.message ?? e));
+      if (!recent || permanent || attempt >= (deps.staleRetries ?? STALE_RETRIES)) throw e;
+      await sleep(deps.staleDelayMs ?? STALE_DELAY_MS); // let the backend we hit catch up, then re-simulate
+    }
+  }
+  const hash = await walletClient.writeContract(simulated.request as Parameters<EnsWalletClient['writeContract']>[0]);
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  lastWriteAt.set(walletClient, Date.now());
   if (receipt.status !== 'success') throw new TxRevertedError(hash, req.functionName);
   return hash;
 }

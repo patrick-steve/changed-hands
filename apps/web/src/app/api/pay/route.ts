@@ -7,7 +7,7 @@ import { parsePayRequest } from '@/lib/api/validate';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // Live Sepolia txs wait for ~12 s blocks (up to three in a row); see API.md "Live backend".
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export async function POST(req: Request) {
   return handle(async () => {
