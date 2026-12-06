@@ -1,5 +1,11 @@
 export { governanceClients, type ClientKeys } from './clients';
-export { createGovernedPayer, type GovernedPayer, type GovernedPayerConfig, type GovernedPayOutcome } from './payer';
+export {
+  createGovernedPayer,
+  GovernedPaymentFailedError,
+  type GovernedPayer,
+  type GovernedPayerConfig,
+  type GovernedPayOutcome,
+} from './payer';
 export { setupGovernance, SEPOLIA_MOCK_USDC, type SetupOptions } from './setup';
 export {
   AGENT_ROLE,

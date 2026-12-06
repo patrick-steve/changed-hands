@@ -3,7 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPublicClient, encodeAbiParameters, erc20Abi, getAddress, http, keccak256, maxUint256, parseAbiParameters, toBytes, type Hex } from 'viem';
 import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
-import { APPROVE_SELECTOR, PAY_SELECTOR, createGovernedPayer, setupGovernance, submitMetaTx, type GovernanceDeployment } from '../src';
+import {
+  APPROVE_SELECTOR,
+  GovernedPaymentFailedError,
+  PAY_SELECTOR,
+  createGovernedPayer,
+  setupGovernance,
+  submitMetaTx,
+  type GovernanceDeployment,
+} from '../src';
 import { hardhatChain, type TestChain, type TestWallet } from './helpers/chain';
 import { startRpcCache } from './helpers/rpc-cache';
 
@@ -108,6 +116,46 @@ describe.skipIf(!FORK)('governed payer on a Sepolia fork (real Bloxchain factory
     expect(txStatusName(Number(record.status))).toBe('FAILED');
     expect(getAddress(record.params.requester)).toBe(agent.account.address);
     expect(await balanceOf(bob)).toBe(0n);
+    expect(await balanceOf(deployment.account)).toBe(95_000_000n);
+  });
+
+  /** Await a pay that must throw GovernedPaymentFailedError, and return the error. */
+  const failed = async (p: Promise<unknown>) => {
+    try {
+      await p;
+    } catch (e) {
+      expect(e).toBeInstanceOf(GovernedPaymentFailedError);
+      return e as GovernedPaymentFailedError;
+    }
+    throw new Error('expected GovernedPaymentFailedError');
+  };
+
+  it('overdraft to a PINNED payee is a payment failure, not a governance rejection', async () => {
+    // The account holds 95; ask for 1000. The gate allows alice, then the token transfer reverts.
+    const err = await failed(payer.pay(alice, '1000'));
+    const receipt = await chain.publicClient.getTransactionReceipt({ hash: err.txHash });
+    log(`pay(alice, 1000) -> throws ${err.name} ${err.status}/${err.reason} tx ${err.txHash}`);
+    expect(receipt.status).toBe('success'); // mined; the account recorded FAILED
+    expect(err.status).toBe('FAILED');
+    expect(err.reason).toBe('ERC20InsufficientBalance');
+    expect(err.account).toBe(deployment.account);
+    expect(await balanceOf(deployment.account)).toBe(95_000_000n);
+  });
+
+  it('a gas-starved inner call is a payment failure, not a governance rejection', async () => {
+    const starved = createGovernedPayer({
+      publicClient: chain.publicClient,
+      owner,
+      agent,
+      account: deployment.account,
+      gate: deployment.gate,
+      token: deployment.token,
+      payGasLimit: 5_000n,
+    });
+    const err = await failed(starved.pay(alice, '1'));
+    log(`pay(alice, 1) with 5k inner gas -> throws ${err.status}/${err.reason}`);
+    expect(err.status).toBe('FAILED');
+    expect(err.reason).toBe('INNER_REVERT_NO_DATA');
     expect(await balanceOf(deployment.account)).toBe(95_000_000n);
   });
 

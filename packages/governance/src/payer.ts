@@ -1,5 +1,5 @@
 import { readInnerOutcomes, txStatusName } from '@bloxchain/sdk';
-import { decodeErrorResult, encodeAbiParameters, getAddress, parseAbiParameters, parseUnits, type Address, type Hex } from 'viem';
+import { decodeErrorResult, encodeAbiParameters, getAddress, parseAbi, parseAbiParameters, parseUnits, type Address, type Hex } from 'viem';
 import { PAY_OPERATION, PAY_SELECTOR, operationType, submitMetaTx } from './bloxchain';
 import { payeeGateAbi } from './generated/payeeGate';
 import type { GovernanceClients, PayOutcome, Payer } from './types';
@@ -26,16 +26,52 @@ export interface GovernedPayer extends Payer {
   pay(to: Hex, amount: string): Promise<GovernedPayOutcome>;
 }
 
-/** Decode a FAILED record's returndata: PayeeGate errors first, then the SDK's own decoding. */
-function failureReason(result: Hex | undefined, sdkName: string | undefined): string {
+/**
+ * A payment the account recorded as FAILED for a reason other than the payee check (empty balance,
+ * starved gas, a token revert...). It is NOT a governance rejection, so it is never returned as
+ * `rejected`: after a MockUSDC nuke() every payment would otherwise look like a refusal.
+ */
+export class GovernedPaymentFailedError extends Error {
+  override readonly name = 'GovernedPaymentFailedError';
+  readonly txHash: Hex;
+  readonly account: Address;
+  /** Bloxchain record status name (FAILED, CANCELLED...). */
+  readonly status: string;
+  /** Decoded revert name, or INNER_REVERT / INNER_REVERT_NO_DATA when undecodable. */
+  readonly reason: string;
+  readonly bloxTxId: bigint;
+  readonly revertData?: Hex;
+
+  constructor(init: { txHash: Hex; account: Address; status: string; reason: string; bloxTxId: bigint; revertData?: Hex }) {
+    super(`governed payment failed on-chain (${init.status}: ${init.reason}), not a payee rejection: ${init.txHash}`);
+    this.txHash = init.txHash;
+    this.account = init.account;
+    this.status = init.status;
+    this.reason = init.reason;
+    this.bloxTxId = init.bloxTxId;
+    this.revertData = init.revertData;
+  }
+}
+
+/** OpenZeppelin v5 ERC-20 errors (MockUSDC is an OZ ERC20Permit), so an overdraft decodes by name. */
+const erc20Errors = parseAbi([
+  'error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)',
+  'error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)',
+]);
+const failureAbi = [...payeeGateAbi, ...erc20Errors];
+
+/** Decode a FAILED record's returndata: PayeeGate and ERC-20 errors first, then the SDK's own decoding. */
+function decodeFailure(result: Hex | undefined, sdkName: string | undefined): { name: string; args: readonly unknown[] } {
   if (result && result.length >= 10) {
     try {
-      return decodeErrorResult({ abi: payeeGateAbi, data: result }).errorName;
+      const d = decodeErrorResult({ abi: failureAbi, data: result });
+      return { name: d.errorName, args: d.args ?? [] };
     } catch {
-      /* not a PayeeGate error */
+      /* not a PayeeGate or ERC-20 error */
     }
   }
-  return sdkName ?? (result && result !== '0x' ? 'INNER_REVERT' : 'INNER_REVERT_NO_DATA');
+  const fallback = result && result !== '0x' ? 'INNER_REVERT' : 'INNER_REVERT_NO_DATA';
+  return { name: sdkName && sdkName !== 'Unknown' ? sdkName : fallback, args: [] };
 }
 
 /**
@@ -47,6 +83,8 @@ function failureReason(result: Hex | undefined, sdkName: string | undefined): st
  *   whitelisted target, then calls the gate. A pinned payee gives a COMPLETED record (`allowed`); an
  *   unpinned one reverts `NotPinned(to)` inside the call, the account records FAILED, and the mined
  *   transaction is the on-chain `rejected`.
+ * - Any other FAILED record (insufficient balance, out of gas, token revert) throws
+ *   `GovernedPaymentFailedError`: only `NotPinned(to)` for this exact payee counts as a rejection.
  */
 export function createGovernedPayer(config: GovernedPayerConfig): GovernedPayer {
   const { publicClient, owner, agent, account, gate, token } = config;
@@ -101,13 +139,24 @@ export function createGovernedPayer(config: GovernedPayerConfig): GovernedPayer 
       if (statusName === 'COMPLETED') {
         return { status: 'allowed', reason: 'COMPLETED', txHash: hash, account, bloxTxId: outcome.txId };
       }
-      return {
-        status: 'rejected',
-        reason: statusName === 'FAILED' ? failureReason(outcome.result, outcome.failure?.errorName) : statusName,
+      const failure =
+        statusName === 'FAILED' ? decodeFailure(outcome.result, outcome.failure?.errorName) : { name: statusName, args: [] };
+      const isPayeeRejection =
+        statusName === 'FAILED' &&
+        failure.name === 'NotPinned' &&
+        typeof failure.args[0] === 'string' &&
+        getAddress(failure.args[0]) === payee;
+      if (isPayeeRejection) {
+        return { status: 'rejected', reason: 'NotPinned', txHash: hash, account, bloxTxId: outcome.txId };
+      }
+      throw new GovernedPaymentFailedError({
         txHash: hash,
         account,
+        status: statusName,
+        reason: failure.name,
         bloxTxId: outcome.txId,
-      };
+        revertData: outcome.result,
+      });
     },
   };
 }
