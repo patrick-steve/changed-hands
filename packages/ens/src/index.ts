@@ -18,6 +18,7 @@ export { TxRevertedError, dnsEncode } from './tx';
 export type { EnsWalletClient, WriteDeps } from './tx';
 export {
   DEFAULT_TTL_SEC,
+  PartialTakeError,
   demoRegistry,
   deployPermissionedResolver,
   deployUserRegistry,

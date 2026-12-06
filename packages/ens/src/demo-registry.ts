@@ -109,6 +109,29 @@ export interface RegisterResult {
   txHashes: Hex[];
 }
 
+/**
+ * A take whose registry flip landed but whose addr record could not be set, even
+ * after one retry. The name is owned by `owner` on-chain (its version already
+ * moved) but may still resolve to the previous owner's address. `txHashes` are
+ * the txs that did land (unregister, register), for the UI and for a manual fix.
+ */
+export class PartialTakeError extends Error {
+  readonly code = 'PARTIAL_TAKE';
+  constructor(
+    readonly fullName: string,
+    readonly owner: Hex,
+    readonly txHashes: Hex[],
+    options?: { cause?: unknown },
+  ) {
+    super(
+      `${fullName} was re-registered to ${owner} (txs ${txHashes.join(', ')}) but its addr record could not be ` +
+        `set after a retry, so it may still resolve to the previous owner`,
+      options,
+    );
+    this.name = 'PartialTakeError';
+  }
+}
+
 export function demoRegistry(cfg: DemoRegistryConfig) {
   const fullName = (label: string) => `${label}.${cfg.parent}`;
 
@@ -189,8 +212,21 @@ export function demoRegistry(cfg: DemoRegistryConfig) {
     const txHashes: Hex[] = [];
     const live = state.status === RegistryStatus.REGISTERED || state.status === RegistryStatus.RESERVED;
     if (live) txHashes.push((await unregister(label)).txHash);
-    const reg = await registerLabel(label, newOwner, { ttlSec: opts.ttlSec, resolver, addr: newOwner });
-    return { ...reg, txHashes: [...txHashes, ...reg.txHashes], unregistered: live };
+    const reg = await registerLabel(label, newOwner, { ttlSec: opts.ttlSec, resolver });
+    txHashes.push(...reg.txHashes);
+    // The name now belongs to newOwner, but until the addr record is set it can
+    // still resolve to the old owner. Retry once; then fail loudly with what landed.
+    let addrTx: Hex;
+    try {
+      addrTx = (await setAddr(label, newOwner, resolver)).txHash;
+    } catch {
+      try {
+        addrTx = (await setAddr(label, newOwner, resolver)).txHash;
+      } catch (e) {
+        throw new PartialTakeError(reg.name, newOwner, txHashes, { cause: e });
+      }
+    }
+    return { ...reg, txHashes: [...txHashes, addrTx], unregistered: live };
   }
 
   return { registerLabel, take, setAddr, unregister, fullName };
