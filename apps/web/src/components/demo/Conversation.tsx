@@ -304,7 +304,23 @@ function Dock({ demo }: { demo: Demo }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrOpen]);
 
-  const failure = f && f.action !== "revoke" && (
+  // Expired session: say so plainly and put focus on Start over, the only thing that helps.
+  const startOverRef = useRef<HTMLButtonElement>(null);
+  const expired = !!f?.expired;
+  useEffect(() => {
+    if (expired) startOverRef.current?.focus({ preventScroll: true });
+  }, [expired]);
+
+  const failure = f?.expired ? (
+    <RetryNote
+      title={COPY.expired}
+      extra={
+        <Button ref={startOverRef} variant="secondary" onClick={() => demo.actions.boot(true)} className="min-h-10 px-3 text-[15px]">
+          Start over
+        </Button>
+      }
+    />
+  ) : f && f.action !== "revoke" && (
     <RetryNote
       title={
         f.action === "take"

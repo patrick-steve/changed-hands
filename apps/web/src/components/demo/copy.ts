@@ -42,6 +42,8 @@ export const COPY = {
   mockBadge: "Mock data",
   firstRun: "Three clicks, about a minute: pay Alice, steal her name, then watch your agent refuse to pay you.",
   slowNetwork: "The network is slow right now.",
+  expired: "This demo session expired. Start over to get a fresh name.",
+  expiredPhone: "This demo session expired. Start over on the other screen and scan the new code.",
 } as const;
 
 export type StepId = "pay" | "take" | "payAgain" | "trick";
