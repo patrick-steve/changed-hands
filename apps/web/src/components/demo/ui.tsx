@@ -2,7 +2,7 @@
 // Tokens: apps/web/src/app/globals.css, spec: apps/web/DESIGN.md.
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Hex } from "./types";
 import { SEPOLIA } from "./copy";
 
@@ -94,9 +94,13 @@ type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   full?: boolean;
 };
 
-export function Button({ variant = "primary", busy, full, className, children, disabled, ...rest }: BtnProps) {
+export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button(
+  { variant = "primary", busy, full, className, children, disabled, ...rest },
+  ref,
+) {
   return (
     <button
+      ref={ref}
       {...rest}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
@@ -117,7 +121,7 @@ export function Button({ variant = "primary", busy, full, className, children, d
       {children}
     </button>
   );
-}
+});
 
 export function Dots({ className }: { className?: string }) {
   return (
