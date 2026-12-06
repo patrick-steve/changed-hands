@@ -1,6 +1,7 @@
 // The guard decision: a pure function of (pin, current snapshot, time).
 // No I/O, no clock, no randomness: same inputs, same decision.
 import { normalize } from 'viem/ens';
+import { toVersion } from './pin';
 import type { Decision, Hex, NameSnapshot, Pin } from './types';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
@@ -116,7 +117,11 @@ export function decide(pin: Pin | null, now: NameSnapshot, nowSec: number): Deci
     };
   }
 
-  if (now.version !== pin.version) {
+  // Compare as bigints: pins round-trip through JSON, where the version may arrive
+  // as a string or number. An unreadable version on either side counts as changed.
+  const pinnedVersion = toVersion(pin.version);
+  const currentVersion = toVersion(now.version);
+  if (pinnedVersion === null || currentVersion === null || pinnedVersion !== currentVersion) {
     return {
       kind: 'refuse',
       code: 'VERSION_CHANGED',

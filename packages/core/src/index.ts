@@ -6,3 +6,5 @@ export { FakeNameReader, FakePayer, InMemoryPinStore, fakeTxHash } from './fakes
 export type { FakePayerCall } from './fakes';
 export { Guard, GuardInvariantError, PIN_WRITE_FAILED_REASON } from './guard';
 export { OverrideRejectedError, overrideMessage, verifyOverride } from './override';
+export { parsePin, serializePin, toVersion } from './pin';
+export type { PinJson } from './pin';
