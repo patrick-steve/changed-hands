@@ -87,7 +87,7 @@ const bit = (...actions: number[]) => actions.reduce((m, a) => m | (1 << a), 0);
  * Idempotent provisioning of the governed account. Each step reads chain state first and only sends
  * what is missing, so re-running it converges:
  *   1. mint a BasicAccount via the official BasicFactory (owner = OWNER, agent = BROADCASTER)
- *   2. deploy PayeeGate(owner, account)
+ *   2. deploy PayeeGate(owner, account, token)
  *   3. guard batch: register pay + approve, whitelist gate (pay) and token (approve)
  *   4. role batch: custom agent role that may sign only pay; broadcaster may execute pay; owner signs approve
  *   5. governed approve: the account approves the gate (owner-signed)
@@ -142,12 +142,13 @@ export async function setupGovernance(opts: SetupOptions): Promise<GovernanceDep
     gate &&
     (await publicClient.getCode({ address: gate })) &&
     getAddress(await publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'account' })) === account &&
-    getAddress(await publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'owner' })) === ownerAddr;
+    getAddress(await publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'owner' })) === ownerAddr &&
+    getAddress(await publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'token' })) === token;
   if (gateOk) {
     log(`[skip] PayeeGate ${gate} already deployed`);
   } else {
     log('[send] deploying PayeeGate');
-    const hash = await owner.deployContract({ abi: payeeGateAbi, bytecode: payeeGateBytecode, args: [ownerAddr, account] });
+    const hash = await owner.deployContract({ abi: payeeGateAbi, bytecode: payeeGateBytecode, args: [ownerAddr, account, token] });
     gate = getAddress((await wait(hash, 'deployGate')).contractAddress!);
     log(`[done] PayeeGate ${gate}`);
   }

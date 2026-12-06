@@ -22,9 +22,9 @@ describe('governed payer allowlist (plain Hardhat network)', () => {
     owner = await chain.wallet();
     agent = await chain.wallet();
     const account = (await chain.wallet()).account.address; // stands in for the BasicAccount here
-    const hash = await owner.deployContract({ abi: payeeGateAbi, bytecode: payeeGateBytecode, args: [owner.account.address, account] });
+    const hash = await owner.deployContract({ abi: payeeGateAbi, bytecode: payeeGateBytecode, args: [owner.account.address, account, alice] });
     gate = getAddress((await chain.publicClient.waitForTransactionReceipt({ hash })).contractAddress!);
-    payer = createGovernedPayer({ publicClient: chain.publicClient, owner, agent, account, gate, token: alice });
+    payer = createGovernedPayer({ publicClient: chain.publicClient, owner, agent, account, gate });
   });
 
   it('isAllowed is false before allow, true after, for that address only', async () => {

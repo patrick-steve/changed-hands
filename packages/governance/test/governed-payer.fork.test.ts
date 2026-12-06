@@ -10,6 +10,7 @@ import {
   createGovernedPayer,
   setupGovernance,
   submitMetaTx,
+  payeeGateAbi,
   type GovernanceDeployment,
 } from '../src';
 import { hardhatChain, type TestChain, type TestWallet } from './helpers/chain';
@@ -54,7 +55,6 @@ describe.skipIf(!FORK)('governed payer on a Sepolia fork (real Bloxchain factory
       agent,
       account: deployment.account,
       gate: deployment.gate,
-      token: deployment.token,
     });
   });
 
@@ -71,6 +71,7 @@ describe.skipIf(!FORK)('governed payer on a Sepolia fork (real Bloxchain factory
     expect((await guard.getBroadcasters()).map((a) => getAddress(a))).toContain(agent.account.address);
     expect(await guard.getFunctionWhitelistTargets(PAY_SELECTOR, owner.account.address)).toEqual([deployment.gate]);
     expect(await balanceOf(deployment.account)).toBe(100_000_000n);
+    expect(await chain.publicClient.readContract({ address: deployment.gate, abi: payeeGateAbi, functionName: 'token' })).toBe(deployment.token);
   });
 
   it('re-running setup sends nothing (idempotent)', async () => {
@@ -149,7 +150,6 @@ describe.skipIf(!FORK)('governed payer on a Sepolia fork (real Bloxchain factory
       agent,
       account: deployment.account,
       gate: deployment.gate,
-      token: deployment.token,
       payGasLimit: 5_000n,
     });
     const err = await failed(starved.pay(alice, '1'));

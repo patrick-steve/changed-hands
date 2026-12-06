@@ -23,7 +23,7 @@ describe('PayeeGate (plain Hardhat network)', () => {
       return getAddress(r.contractAddress!);
     };
     token = await deploy(owner, testTokenAbi, testTokenBytecode, []);
-    gate = await deploy(owner, payeeGateAbi, payeeGateBytecode, [owner.account.address, account.account.address]);
+    gate = await deploy(owner, payeeGateAbi, payeeGateBytecode, [owner.account.address, account.account.address, token]);
     // The governed account holds the funds and approves the gate once.
     await chain.publicClient.waitForTransactionReceipt({
       hash: await owner.writeContract({ address: token, abi: testTokenAbi, functionName: 'mint', args: [account.account.address, 1_000_000n], chain: owner.chain }),
@@ -38,9 +38,10 @@ describe('PayeeGate (plain Hardhat network)', () => {
   const pinned = (who: Hex) =>
     chain.publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'pinned', args: [who] });
 
-  it('records its owner and governed account', async () => {
+  it('records its owner, governed account and fixed token', async () => {
     expect(await chain.publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'owner' })).toBe(owner.account.address);
     expect(await chain.publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'account' })).toBe(account.account.address);
+    expect(await chain.publicClient.readContract({ address: gate, abi: payeeGateAbi, functionName: 'token' })).toBe(token);
   });
 
   it('only the owner can pin', async () => {
@@ -62,25 +63,25 @@ describe('PayeeGate (plain Hardhat network)', () => {
 
   it('only the governed account can pay', async () => {
     const r = await expectRevert(
-      chain.publicClient.simulateContract({ account: stranger.account, address: gate, abi: payeeGateAbi, functionName: 'pay', args: [token, alice, 1n] }),
+      chain.publicClient.simulateContract({ account: stranger.account, address: gate, abi: payeeGateAbi, functionName: 'pay', args: [alice, 1n] }),
       payeeGateAbi,
     );
     expect(r).toEqual({ name: 'NotAccount', args: [stranger.account.address] });
   });
 
   it('pays a pinned payee from the account balance', async () => {
-    const hash = await account.writeContract({ address: gate, abi: payeeGateAbi, functionName: 'pay', args: [token, alice, 250_000n], chain: account.chain });
+    const hash = await account.writeContract({ address: gate, abi: payeeGateAbi, functionName: 'pay', args: [alice, 250_000n], chain: account.chain });
     const receipt = await chain.publicClient.waitForTransactionReceipt({ hash });
     expect(receipt.status).toBe('success');
     expect(await balance(alice)).toBe(250_000n);
     expect(await balance(account.account.address)).toBe(750_000n);
     const [paid] = parseEventLogs({ abi: payeeGateAbi, logs: receipt.logs, eventName: 'Paid' });
-    expect(paid?.args).toEqual({ token, to: alice, amount: 250_000n });
+    expect(paid?.args).toEqual({ to: alice, amount: 250_000n });
   });
 
   it('refuses an unpinned payee with NotPinned(to)', async () => {
     const r = await expectRevert(
-      chain.publicClient.simulateContract({ account: account.account, address: gate, abi: payeeGateAbi, functionName: 'pay', args: [token, bob, 1n] }),
+      chain.publicClient.simulateContract({ account: account.account, address: gate, abi: payeeGateAbi, functionName: 'pay', args: [bob, 1n] }),
       payeeGateAbi,
     );
     expect(r).toEqual({ name: 'NotPinned', args: [bob] });
@@ -91,7 +92,7 @@ describe('PayeeGate (plain Hardhat network)', () => {
       hash: await owner.writeContract({ address: gate, abi: payeeGateAbi, functionName: 'setPinned', args: [alice, false], chain: owner.chain }),
     });
     const r = await expectRevert(
-      chain.publicClient.simulateContract({ account: account.account, address: gate, abi: payeeGateAbi, functionName: 'pay', args: [token, alice, 1n] }),
+      chain.publicClient.simulateContract({ account: account.account, address: gate, abi: payeeGateAbi, functionName: 'pay', args: [alice, 1n] }),
       payeeGateAbi,
     );
     expect(r).toEqual({ name: 'NotPinned', args: [alice] });

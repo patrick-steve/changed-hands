@@ -9,8 +9,6 @@ export interface GovernedPayerConfig extends GovernanceClients {
   account: Address;
   /** PayeeGate, the only payment target the account has whitelisted. */
   gate: Address;
-  /** ERC-20 to pay in (Sepolia MockUSDC). */
-  token: Address;
   /** Token decimals for parsing `amount` strings. Default 6 (USDC). */
   decimals?: number;
   /** Gas the account forwards to `PayeeGate.pay`. Default 500k, generous for Glamsterdam pricing. */
@@ -79,7 +77,7 @@ function decodeFailure(result: Hex | undefined, sdkName: string | undefined): { 
  *
  * - `allow(to)`: the OWNER pins `to` on PayeeGate (direct owner call, no timelock). The whitelist is the pin.
  * - `pay(to, amount)`: the AGENT signs and broadcasts a request-and-approve meta-transaction asking the
- *   account to execute `PayeeGate.pay(token, to, amount)`. The account checks the agent's grant and the
+ *   account to execute `PayeeGate.pay(to, amount)` (the gate's token is fixed). The account checks the agent's grant and the
  *   whitelisted target, then calls the gate. A pinned payee gives a COMPLETED record (`allowed`); an
  *   unpinned one reverts `NotPinned(to)` inside the call, the account records FAILED, and the mined
  *   transaction is the on-chain `rejected`.
@@ -87,7 +85,7 @@ function decodeFailure(result: Hex | undefined, sdkName: string | undefined): { 
  *   `GovernedPaymentFailedError`: only `NotPinned(to)` for this exact payee counts as a rejection.
  */
 export function createGovernedPayer(config: GovernedPayerConfig): GovernedPayer {
-  const { publicClient, owner, agent, account, gate, token } = config;
+  const { publicClient, owner, agent, account, gate } = config;
   const decimals = config.decimals ?? 6;
   const payGasLimit = config.payGasLimit ?? 500_000n;
 
@@ -124,7 +122,7 @@ export function createGovernedPayer(config: GovernedPayerConfig): GovernedPayer 
         broadcaster: agent,
         target: gate,
         executionSelector: PAY_SELECTOR,
-        executionParams: encodeAbiParameters(parseAbiParameters('address, address, uint256'), [token, payee, value]),
+        executionParams: encodeAbiParameters(parseAbiParameters('address, uint256'), [payee, value]),
         operationType: operationType(PAY_OPERATION),
         gasLimit: payGasLimit,
       });

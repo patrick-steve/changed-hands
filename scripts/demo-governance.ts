@@ -29,7 +29,7 @@ const clients = governanceClients({
   ownerKey: asKey(process.env.DEPLOYER_PRIVATE_KEY, 'DEPLOYER_PRIVATE_KEY'),
   agentKey: asKey(process.env.AGENT_PRIVATE_KEY, 'AGENT_PRIVATE_KEY'),
 });
-const payer = createGovernedPayer({ ...clients, account: deployment.account, gate: deployment.gate, token: deployment.token });
+const payer = createGovernedPayer({ ...clients, account: deployment.account, gate: deployment.gate });
 
 // Defaults: two fixed, keyless demo addresses (A = "alice's pinned owner", B = "the new owner").
 const pinned = (process.env.DEMO_PINNED_PAYEE ?? '0x000000000000000000000000000000000000a11c') as `0x${string}`;

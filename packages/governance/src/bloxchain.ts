@@ -11,7 +11,7 @@ import { keccak256, toBytes, toFunctionSelector, type Address, type Hex, type Pu
 import type { SignerWallet } from './types';
 
 /** The one function the agent may have the account execute. */
-export const PAY_SIGNATURE = 'pay(address,address,uint256)';
+export const PAY_SIGNATURE = 'pay(address,uint256)';
 export const PAY_SELECTOR = toFunctionSelector(PAY_SIGNATURE);
 export const PAY_OPERATION = 'PAYEE_GATE_PAY';
 
