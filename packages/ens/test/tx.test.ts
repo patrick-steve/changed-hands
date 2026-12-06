@@ -50,4 +50,15 @@ describe('write: stale RPC backend after our own tx', () => {
     await expect(write({ ...f.deps, staleRetries: 2 }, REQ)).rejects.toThrow('LabelAlreadyRegistered');
     expect(f.publicClient.simulateContract).toHaveBeenCalledTimes(1 + 3);
   });
+
+  it('a missing EAC role is never retried, even right after our own write', async () => {
+    let calls = 0;
+    const f = fakes(async () => {
+      if (++calls === 1) return { request: {} };
+      throw new Error('EACUnauthorizedAccountRoles(0x01, 0x02)');
+    });
+    await write(f.deps, REQ);
+    await expect(write(f.deps, REQ)).rejects.toThrow('EACUnauthorized');
+    expect(f.publicClient.simulateContract).toHaveBeenCalledTimes(2);
+  });
 });

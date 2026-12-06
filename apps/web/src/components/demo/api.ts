@@ -2,7 +2,7 @@
 //
 // Resilience rules (agreed with -a9):
 // - GETs time out after 12 s; POSTs after 115 s, because the live backend waits for
-//   Sepolia blocks (~12 s each, up to three in a row; routes have maxDuration 60);
+//   Sepolia blocks (~12 s each, up to three in a row; routes have maxDuration 120);
 // - GETs retry twice with backoff (public RPCs flake);
 // - POSTs never auto-retry (a pay or take must not run twice); the UI offers a manual retry;
 // - while the server serves mock data it sends `x-demo-mock: 1`, and the page shows a badge.

@@ -45,10 +45,6 @@ export interface WriteRequest {
 }
 
 /**
- * Simulate first so a revert surfaces as a decoded viem error (e.g.
- * EACUnauthorizedAccountRoles) before any gas is spent, then send and wait.
- */
-/**
  * When each wallet last mined a write. Public RPCs are load balanced: right
  * after our tx is mined, the next call can land on a backend that is a block
  * behind and simulate against stale state (seen on Sepolia: take's register
@@ -60,6 +56,10 @@ const STALE_RETRIES = 3;
 const STALE_DELAY_MS = 2_500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Simulate first so a revert surfaces as a decoded viem error (e.g.
+ * EACUnauthorizedAccountRoles) before any gas is spent, then send and wait.
+ */
 export async function write(deps: WriteDeps, req: WriteRequest): Promise<Hex> {
   const { publicClient, walletClient } = deps;
   const params = {
@@ -74,7 +74,9 @@ export async function write(deps: WriteDeps, req: WriteRequest): Promise<Hex> {
       break;
     } catch (e) {
       const recent = Date.now() - (lastWriteAt.get(walletClient) ?? 0) < STALE_WINDOW_MS;
-      if (!recent || attempt >= (deps.staleRetries ?? STALE_RETRIES)) throw e;
+      // A missing role is never stale state: fail at once.
+      const permanent = /EACUnauthorized/.test(String((e as Error)?.message ?? e));
+      if (!recent || permanent || attempt >= (deps.staleRetries ?? STALE_RETRIES)) throw e;
       await sleep(deps.staleDelayMs ?? STALE_DELAY_MS); // let the backend we hit catch up, then re-simulate
     }
   }
