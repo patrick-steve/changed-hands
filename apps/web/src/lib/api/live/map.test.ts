@@ -166,12 +166,18 @@ describe('toNameState', () => {
 });
 
 describe('number conversions', () => {
-  it('versionToNumber accepts bigint, number and decimal strings, rejects unsafe values', () => {
+  it('versionToNumber accepts bigint, number and decimal strings', () => {
     expect(versionToNumber(3n)).toBe(3);
     expect(versionToNumber('4')).toBe(4);
     expect(versionToNumber(4294967295n)).toBe(4294967295);
-    expect(() => versionToNumber(2n ** 64n)).toThrow(RangeError);
-    expect(() => versionToNumber(-1n)).toThrow(RangeError);
+    // Folded ancestor versions (parent << 32) stay exact up to 2^53.
+    expect(versionToNumber((1n << 32n) | 2n)).toBe(4294967298);
+  });
+
+  it('versionToNumber never throws (it runs after money may have moved)', () => {
+    expect(versionToNumber(2n ** 64n)).toBe(2 ** 64);
+    expect(versionToNumber(-1n)).toBe(0);
+    expect(versionToNumber('garbage')).toBe(0);
   });
 
   it('secToMs', () => {

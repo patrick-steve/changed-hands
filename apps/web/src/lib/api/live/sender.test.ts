@@ -68,4 +68,35 @@ describe('PendingTxs', () => {
     await run;
     expect(pending.get('a.demo.eth')).toBeUndefined();
   });
+
+  it('only clears its own entry: a newer operation on the same name keeps its pendingTx', async () => {
+    const pending = new PendingTxs();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const older = pending.track('a.demo.eth', 'pay', async () => {
+      pending.sent(hash(1));
+      await gate;
+    });
+    const newer = pending.track('a.demo.eth', 'take', async () => {
+      pending.sent(hash(2));
+      await new Promise<void>(() => {}); // still mining
+    });
+    void newer;
+    await tick();
+    release();
+    await older;
+    expect(pending.get('a.demo.eth')).toEqual({ kind: 'take', txHash: hash(2) });
+  });
+
+  it('fileUnder moves later sends to another name', async () => {
+    const pending = new PendingTxs();
+    let seen: unknown;
+    await pending.track('session.demo.eth', 'pay', async () => {
+      pending.fileUnder('other.demo.eth');
+      pending.sent(hash(3));
+      seen = [pending.get('session.demo.eth'), pending.get('other.demo.eth')];
+    });
+    expect(seen).toEqual([undefined, { kind: 'pay', txHash: hash(3) }]);
+    expect(pending.get('other.demo.eth')).toBeUndefined();
+  });
 });

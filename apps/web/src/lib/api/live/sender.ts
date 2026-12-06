@@ -33,8 +33,11 @@ export function createQueue() {
 
 /** The operation a request is running, so sends can be attributed to a demo name. */
 interface TxContext {
+  /** Where sends are filed now (fileUnder can move it, e.g. to the name the agent pays). */
   name: string;
   kind: PendingTx['kind'];
+  /** name -> the last hash THIS operation filed there, to clean up only its own entries. */
+  filed: Map<string, Hex>;
 }
 
 /**
@@ -50,19 +53,34 @@ export class PendingTxs {
     return this.byName.get(name);
   }
 
-  /** Run `fn`, attributing every tx it sends to `name` until it settles. */
+  /**
+   * Run `fn`, attributing every tx it sends to `name` until it settles. On
+   * settle it clears only entries still holding its own hash, so a concurrent
+   * operation on the same name keeps its pendingTx.
+   */
   async track<T>(name: string, kind: PendingTx['kind'], fn: () => Promise<T>): Promise<T> {
+    const ctx: TxContext = { name, kind, filed: new Map() };
     try {
-      return await this.context.run({ name, kind }, fn);
+      return await this.context.run(ctx, fn);
     } finally {
-      this.byName.delete(name);
+      for (const [n, hash] of ctx.filed) {
+        if (this.byName.get(n)?.txHash === hash) this.byName.delete(n);
+      }
     }
+  }
+
+  /** File the current operation's next sends under `name` (no-op outside track()). */
+  fileUnder(name: string): void {
+    const ctx = this.context.getStore();
+    if (ctx) ctx.name = name;
   }
 
   /** Called by the serial wallets after each broadcast. */
   sent(txHash: Hex): void {
     const ctx = this.context.getStore();
-    if (ctx) this.byName.set(ctx.name, { kind: ctx.kind, txHash });
+    if (!ctx) return;
+    ctx.filed.set(ctx.name, txHash);
+    this.byName.set(ctx.name, { kind: ctx.kind, txHash });
   }
 }
 

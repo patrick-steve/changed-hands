@@ -14,13 +14,21 @@ import type { Hex, NameState, PayResult, Pin } from '../types';
 
 export const ZERO_ADDRESS: Hex = '0x0000000000000000000000000000000000000000';
 
-/** A version as a JSON-safe number. ENSv2 versions are uint32, so anything larger is corrupt. */
+/**
+ * A version as a JSON number. Never throws: it runs after money may have moved
+ * (mapping a pay result), so a strange value must not turn a payment into a 500.
+ * The reader folds ancestor versions in (`leaf | parent << 32 | ...`), so values
+ * can exceed 32 bits; beyond 2^53 the number is approximate (display only; the
+ * guard compares the exact bigints). Unreadable values read as 0.
+ */
 export function versionToNumber(version: bigint | number | string): number {
-  const v = typeof version === 'bigint' ? version : BigInt(version);
-  if (v < 0n || v > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new RangeError(`ENS version ${v} is outside the safe integer range`);
+  let v: bigint;
+  try {
+    v = typeof version === 'bigint' ? version : BigInt(version);
+  } catch {
+    return 0;
   }
-  return Number(v);
+  return v < 0n ? 0 : Number(v);
 }
 
 /** Unix seconds to epoch milliseconds (0 stays 0 = unknown). */
