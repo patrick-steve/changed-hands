@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePin, serializePin, type Pin } from '@changed-hands/core';
-import { decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from '../src/pin-map';
+import { CorruptPinRecordError, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from '../src/pin-map';
 
 const pin: Pin = {
   name: 'alice-7k2q.changedhands-demo.eth',
@@ -33,20 +33,50 @@ describe('pin map record', () => {
     expect(JSON.parse(text)['alice-7k2q.changedhands-demo.eth'].version).toBe('0');
   });
 
-  it('missing, empty or corrupt records decode to an empty map (get → null)', () => {
-    for (const t of [null, undefined, '', 'not json', '[1,2]', '"str"', 'null', '{"a":']) {
+  it('a missing or empty record is no pins (get → null)', () => {
+    for (const t of [null, undefined, '', '{}']) {
       expect(decodePinMap(t)).toEqual({});
       expect(pinFromMap(decodePinMap(t), pin.name)).toBeNull();
     }
   });
 
-  it('a corrupt entry yields null for that name only and survives a put of another name', () => {
-    const map = { 'bad.eth': { owner: 'nope' }, [pin.name]: serializePin(pin) };
-    expect(pinFromMap(map, 'bad.eth')).toBeNull();
+  // Review B2: these used to decode to {} and read as "no pin", so the guard re-pinned
+  // whoever owned the name now. They must fail closed.
+  it('a non-empty record that is not a JSON object throws CorruptPinRecordError', () => {
+    for (const t of ['not json', '[1,2]', '"str"', 'null', '1', '{"a":']) {
+      const err = (() => {
+        try {
+          decodePinMap(t);
+        } catch (e) {
+          return e;
+        }
+      })();
+      expect(err, t).toBeInstanceOf(CorruptPinRecordError);
+      expect((err as CorruptPinRecordError).code).toBe('CORRUPT_PIN_RECORD');
+      expect((err as CorruptPinRecordError).pinName).toBeUndefined();
+    }
+  });
+
+  it('a malformed entry throws for that name; other names still read; a put keeps it untouched', () => {
+    const map = { 'bad.eth': { owner: 'nope' }, 'worse.eth': 'str', [pin.name]: serializePin(pin) };
+    for (const name of ['bad.eth', 'worse.eth']) {
+      expect(() => pinFromMap(map, name)).toThrow(CorruptPinRecordError);
+      try {
+        pinFromMap(map, name);
+      } catch (e) {
+        expect((e as CorruptPinRecordError).pinName).toBe(name);
+      }
+    }
     expect(pinFromMap(map, pin.name)).toEqual(pin);
+    expect(pinFromMap(map, 'absent.eth')).toBeNull();
     const next = withPin(map, { ...pin, name: 'bob.eth', version: 3n });
     expect(next['bad.eth']).toEqual({ owner: 'nope' });
     expect(pinFromMap(next, 'bob.eth')?.version).toBe(3n);
+  });
+
+  it('an entry set to null or an inherited key is not mistaken for a pin', () => {
+    expect(() => pinFromMap({ [pin.name]: null }, pin.name)).toThrow(CorruptPinRecordError);
+    expect(pinFromMap({}, 'constructor')).toBeNull();
   });
 
   it('put overwrites the same name (re-pin after a confirmed transfer)', () => {

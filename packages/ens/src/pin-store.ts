@@ -19,7 +19,6 @@ import { namehash } from 'viem/ens';
 import { permissionedResolverAbi, textResolverAbi } from './abis';
 import type { Hex, Pin, PinStore } from '@changed-hands/core';
 import { PINS_KEY, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin, type PinMap } from './pin-map';
-import { isRevert } from './reader';
 import { dnsEncode, write, type EnsWalletClient } from './tx';
 
 /**
@@ -67,32 +66,36 @@ export class EnsPinStore implements PinStore {
     this.recordName = pinKey(opts.recordName);
   }
 
-  /** The raw text record, or '' when unset. Transport errors propagate. */
+  /**
+   * The raw text record; '' when it is unset (a successful read of an empty
+   * record). A revert and transport errors both throw: a record that cannot be
+   * read must never look like an empty one, or the guard would re-pin whoever
+   * owns the name now.
+   */
   async readRecord(): Promise<string> {
     const call = encodeFunctionData({
       abi: textResolverAbi,
       functionName: 'text',
       args: [namehash(this.recordName), this.key],
     });
-    try {
-      const result = await this.opts.publicClient.readContract({
-        address: this.opts.resolver,
-        abi: permissionedResolverAbi,
-        functionName: 'resolve',
-        args: [dnsEncode(this.recordName), call],
-      });
-      return decodeFunctionResult({ abi: textResolverAbi, functionName: 'text', data: result });
-    } catch (e) {
-      if (isRevert(e)) return '';
-      throw e;
-    }
+    const result = await this.opts.publicClient.readContract({
+      address: this.opts.resolver,
+      abi: permissionedResolverAbi,
+      functionName: 'resolve',
+      args: [dnsEncode(this.recordName), call],
+    });
+    return decodeFunctionResult({ abi: textResolverAbi, functionName: 'text', data: result });
   }
 
+  /** Every entry. Throws CorruptPinRecordError when the record is not a JSON object. */
   async all(): Promise<PinMap> {
     return decodePinMap(await this.readRecord());
   }
 
-  /** The pin for `name`; null when the record is missing, corrupt or has no valid entry for it. */
+  /**
+   * The pin for `name`; null only when the record is empty or has no entry for
+   * it. A corrupt record or a malformed entry throws CorruptPinRecordError.
+   */
   async get(name: string): Promise<Pin | null> {
     return pinFromMap(await this.all(), name);
   }
@@ -108,6 +111,8 @@ export class EnsPinStore implements PinStore {
   }
 
   private async putNow(pin: Pin): Promise<{ txHash?: Hex }> {
+    // all() throws on a corrupt record, so a put never overwrites one (and with
+    // it every other pin): the owner has to clear or repair the record first.
     const next = withPin(await this.all(), pin);
     try {
       const txHash = await write(this.opts, {

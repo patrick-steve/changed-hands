@@ -8,7 +8,7 @@ import { permissionedResolverAbi } from '../../src/abis';
 import { SEPOLIA } from '../../src/addresses';
 import type { Pin } from '@changed-hands/core';
 import { deployPermissionedResolver, saltFor } from '../../src/demo-registry';
-import { PINS_KEY } from '../../src/pin-map';
+import { CorruptPinRecordError, PINS_KEY } from '../../src/pin-map';
 import { grantPinRole, hasPinRole, revokePinRole } from '../../src/pin-role';
 import { EnsPinStore, PinWriteRevokedError } from '../../src/pin-store';
 import { dnsEncode, write, type EnsWalletClient } from '../../src/tx';
@@ -89,15 +89,29 @@ describe.skipIf(!FORK)('EnsPinStore on a Sepolia fork', () => {
     await expect(attempt).rejects.toSatisfy((e) => revertName(e) === 'EACUnauthorizedAccountRoles');
   });
 
-  it('a corrupt record reads as no pin instead of throwing', async () => {
-    await write(ownerDeps(), {
-      address: resolver,
-      abi: permissionedResolverAbi,
-      functionName: 'setText',
-      args: [dnsEncode(RECORD_NAME), PINS_KEY, '{not json'],
-    });
+  // Review B2: this used to read as "no pin" (so the guard would re-pin whoever owns the
+  // name now) and the next put silently replaced the record, erasing every other pin.
+  it('a corrupt record fails closed: get and put throw CorruptPinRecordError, the record is left alone', async () => {
+    const setRecord = (text: string) =>
+      write(ownerDeps(), {
+        address: resolver,
+        abi: permissionedResolverAbi,
+        functionName: 'setText',
+        args: [dnsEncode(RECORD_NAME), PINS_KEY, text],
+      });
+    await setRecord('{not json');
+    await expect(store.get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
+    await expect(store.put(pin('alice.changedhands-demo.eth', 1n))).rejects.toBeInstanceOf(CorruptPinRecordError);
+    expect(await store.readRecord()).toBe('{not json');
+
+    // A malformed entry fails closed for its own name only.
+    await setRecord(JSON.stringify({ 'alice.changedhands-demo.eth': { owner: 'nope' } }));
+    await expect(store.get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
+    expect(await store.get('bob.changedhands-demo.eth')).toBeNull();
+
+    // The owner clears the record ('' reads as no pins), and the agent can pin again.
+    await setRecord('');
     expect(await store.get('alice.changedhands-demo.eth')).toBeNull();
-    // and the next agent write repairs it
     await store.put(pin('alice.changedhands-demo.eth', 1n));
     expect((await store.get('alice.changedhands-demo.eth'))?.version).toBe(1n);
   });

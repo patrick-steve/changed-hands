@@ -25,7 +25,7 @@ export {
   saltFor,
 } from './demo-registry';
 export type { DemoRegistry, DemoRegistryConfig, ProxyDeployment, RegisterResult } from './demo-registry';
-export { PINS_KEY, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from './pin-map';
+export { CorruptPinRecordError, PINS_KEY, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from './pin-map';
 export type { PinMap } from './pin-map';
 export { EnsPinStore, PinWriteRevokedError } from './pin-store';
 export type { EnsPinStoreOptions } from './pin-store';
