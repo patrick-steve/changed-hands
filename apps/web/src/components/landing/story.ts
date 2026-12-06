@@ -57,7 +57,7 @@ export const STORY = {
 
   demo: {
     title: "Now try to steal a name.",
-    line: "Our agent pays Alice by her ENS name. Take the name, then ask it to pay again. No wallet needed.",
+    line: "Our agent pays Alice by her ENS name. Take the name, then ask it to pay again. No wallet, a few minutes.",
   },
 
   builders: {
