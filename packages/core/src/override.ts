@@ -19,7 +19,16 @@ export function overrideMessage(name: string, owner: string, version: bigint, ch
 }
 
 export class OverrideRejectedError extends Error {
-  override readonly name = 'OverrideRejectedError';
+  override readonly name: string = 'OverrideRejectedError';
+}
+
+/**
+ * A valid override for a payment that needs none: the name has its pinned owner
+ * and version (e.g. an earlier override already re-pinned it). Nothing is paid, so
+ * a retried or concurrent override can never pay twice.
+ */
+export class NothingToOverrideError extends OverrideRejectedError {
+  override readonly name = 'NothingToOverrideError';
 }
 
 /**

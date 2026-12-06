@@ -3,7 +3,7 @@
 // and the governed account accordingly. All I/O is injected; nothing here touches
 // the network directly.
 import { decide, sameAddress, tryNormalizeName } from './decide';
-import { DEFAULT_CHAIN_ID, OverrideRejectedError, verifyOverride } from './override';
+import { DEFAULT_CHAIN_ID, NothingToOverrideError, OverrideRejectedError, verifyOverride } from './override';
 import type {
   Decision,
   GuardDeps,
@@ -172,10 +172,12 @@ export class Guard {
     if (decision.kind === 'refuse' && decision.code !== 'VERSION_CHANGED') {
       throw new OverrideRejectedError(`Override refused: ${decision.reason}`);
     }
-    // Only a refusal or a warning needs the override; pin/pay proceed as normal and
-    // the result does not claim an override was used.
-    if (decision.kind === 'pay') return this.payPinned(base, key, current, pin, amount, nowSec);
-    if (decision.kind === 'pin') return this.pinAndPay(base, key, current, amount, nowSec);
+    // Only a changed-hands refusal or a transfer warning can be overridden. Decided
+    // inside the lock, so of two concurrent (or retried) overrides only the first
+    // pays: it re-pins, and the second then sees a plain "pay" and is refused.
+    if (decision.kind === 'pay' || decision.kind === 'pin') {
+      throw new NothingToOverrideError(`Override refused: nothing to override (${decision.reason})`);
+    }
     const withOverride: Base = {
       ...base,
       override: { signer },
