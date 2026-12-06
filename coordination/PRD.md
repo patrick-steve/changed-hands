@@ -58,22 +58,28 @@ export type Decision =
   | { kind: 'pin';    reason: string }                 // first payment: pin then pay
   | { kind: 'pay';    reason: string }                 // same version, same owner (address rotation OK)
   | { kind: 'warn';   reason: string }                 // same version, new owner (transfer): pay needs confirm, then re-pin
-  | { kind: 'refuse'; reason: string; code: 'VERSION_CHANGED' | 'UNREGISTERED' | 'EXPIRED' | 'NO_ADDRESS' };
+  | { kind: 'refuse'; reason: string; code: 'VERSION_CHANGED' | 'UNREGISTERED' | 'EXPIRED' | 'NO_ADDRESS' | 'INVALID_NAME' | 'PIN_WRITE_FAILED' };
 export function decide(pin: Pin | null, now: NameSnapshot, nowSec: number): Decision;
 
 export interface NameReader { read(name: string): Promise<NameSnapshot>; }
-export interface PinStore   { get(name: string): Promise<Pin | null>; put(pin: Pin): Promise<{ txHash?: Hex }>; }
+export interface PinStore   { get(name: string): Promise<Pin | null>; put(pin: Pin): Promise<{ txHash?: Hex }>; }  // store pins via serializePin/parsePin (version as a decimal string)
 export interface Payer {     // governed account; returns on-chain outcome either way
-  pay(to: Hex, amount: string): Promise<{ status: 'allowed' | 'rejected'; txHash: Hex; account: Hex }>;
+  pay(to: Hex, amount: string): Promise<{ status: 'allowed' | 'rejected'; txHash: Hex; account: Hex; reason?: string }>;  // reason: verbatim, e.g. "COMPLETED" / "NotPinned"
   allow(to: Hex): Promise<{ txHash?: Hex }>;   // add the pinned owner's address to the allowlist
+  isAllowed(to: Hex): Promise<boolean>;         // the allowlist is GLOBAL (PayeeGate.pinned[to]), not per name
 }
 export class Guard {
-  constructor(deps: { reader: NameReader; store: PinStore; payer: Payer; clock?: () => number; attemptOnRefuse?: boolean });
+  constructor(deps: { reader: NameReader; store: PinStore; payer: Payer; clock?: () => number /* unix seconds */; attemptOnRefuse?: boolean; overrideSigner?: Hex; chainId?: number /* default 11155111 */ });
   safePay(name: string, amount: string, opts?: { confirmTransfer?: boolean; overrideBy?: { signature: Hex; signer: Hex } }): Promise<SafePayResult>;
 }
 ```
-**Decision rules** (in order; `version` starts at 0): unregistered → refuse UNREGISTERED; expired (`expiresAt && expiresAt <= now`) → refuse EXPIRED; no resolved address → refuse NO_ADDRESS; no pin → pin; `version !== pin.version` → refuse VERSION_CHANGED; `owner !== pin.owner` → warn; else pay.
-**Guard semantics:** on `refuse` with `attemptOnRefuse` (default true in the demo), the guard still submits the attempt to the governed account, which must reject it on-chain. That's the second, independent line of defence and gives us the Bloxchain "rejected" tx. An override needs a valid owner signature (EIP-191 over `changed-hands:override:<name>:<newOwner>:<version>`); then it re-pins and pays.
+**Names:** ENSIP-15 normalised (viem `normalize`) before anything else. An invalid name → refuse INVALID_NAME. The reader, the pin store and the override message all use the normalised name, and a snapshot or pin for any other name → refuse INVALID_NAME.
+**Decision rules** (in order; `version` starts at 0): invalid/mismatched name → refuse INVALID_NAME; unregistered → refuse UNREGISTERED; expired (`expiresAt && expiresAt <= now`) → refuse EXPIRED; no resolved address → refuse NO_ADDRESS; no pin → pin; `BigInt(version) !== BigInt(pin.version)` (pins round-trip through JSON; an unreadable version counts as changed) → refuse VERSION_CHANGED; owner differs (case-insensitive) → warn; else pay.
+**Guard semantics:**
+- **Pin writes fail closed.** If `store.put` throws while pinning or re-pinning (first payment, address rotation, confirmed transfer, override), refuse with PIN_WRITE_FAILED and call neither `allow` nor `pay`. Paying an already-pinned, unchanged name needs no write, so it keeps working after the owner revokes the agent's record permission.
+- **Pay path:** if the pinned address is not allowlisted (e.g. an earlier `allow` failed), call `allow` first. On address rotation, re-pin and allow the new address.
+- **Refuse:** never call `allow`. With `attemptOnRefuse` (default true in the demo), submit the attempt to the governed account, which must reject it on-chain. That's the second, independent line of defence and gives us the Bloxchain "rejected" tx. Skip the attempt (and report `attemptSkipped`) when there is no address, the name is invalid, or `payer.isAllowed(to)`: the allowlist is global, so an already-allowlisted payee (e.g. a dropcatcher paid once via another name) would really be paid. If the account allows a refused payment anyway, throw `GuardInvariantError` (with `outcome`, `target` and `decision`).
+- **Override:** needs the agent owner's EIP-191 signature (`overrideSigner`) over `changed-hands:override:<chainId>:<name>:<currentOwnerLowercase>:<version>`, built with `overrideMessage()`. Invalid → `OverrideRejectedError`, nothing paid. Valid → re-pin, allow and pay, but only for VERSION_CHANGED or warn; it never unlocks the other refusal codes.
 
 ## 6. PR plan (one feature per PR, in dependency order)
 
