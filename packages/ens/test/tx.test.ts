@@ -7,6 +7,7 @@ function fakes(simulate: () => Promise<unknown>) {
   let n = 0;
   const publicClient = {
     simulateContract: vi.fn(simulate),
+    estimateContractGas: vi.fn(async () => 100_000n),
     waitForTransactionReceipt: vi.fn(async () => ({ status: 'success' })),
   };
   const walletClient = {
@@ -30,6 +31,20 @@ describe('write: stale RPC backend after our own tx', () => {
     await expect(write(f.deps, REQ)).resolves.toMatch(/^0x/);
     expect(f.publicClient.simulateContract).toHaveBeenCalledTimes(3);
     expect(f.walletClient.writeContract).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a stale gas estimate too, and sends with explicit gas (no second estimate)', async () => {
+    const f = fakes(async () => ({ request: {} }));
+    let est = 0;
+    f.publicClient.estimateContractGas = vi.fn(async () => {
+      est++;
+      if (est === 2) throw new Error('LabelAlreadyRegistered');
+      return 100_000n;
+    });
+    await write(f.deps, REQ);
+    await expect(write(f.deps, REQ)).resolves.toMatch(/^0x/);
+    expect(f.publicClient.estimateContractGas).toHaveBeenCalledTimes(3);
+    expect(f.walletClient.writeContract).toHaveBeenLastCalledWith(expect.objectContaining({ gas: 120_000n }));
   });
 
   it('a revert with no recent write of ours fails at once (no retry)', async () => {

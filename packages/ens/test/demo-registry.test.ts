@@ -30,6 +30,7 @@ function fakeDeps(opts: { addrFailures: number; live?: boolean }) {
       }
       return { request: req };
     },
+    estimateContractGas: async () => 100_000n,
     waitForTransactionReceipt: async () => ({ status: 'success' }),
     getBlock: async () => ({ timestamp: 1_000n }),
   };

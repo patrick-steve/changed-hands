@@ -36,6 +36,7 @@ function fakeResolver(initial = '') {
       await tick();
       return { request: req };
     },
+    estimateContractGas: async () => 100_000n,
     waitForTransactionReceipt: async () => ({ status: 'success' }),
   };
   const walletClient = {
