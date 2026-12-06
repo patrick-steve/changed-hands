@@ -30,7 +30,7 @@ describe('mock demo engine: the full story', () => {
   });
 
   it('creates alice-<4 base36>.soter-demo.eth owned by owner A at version 0', async () => {
-    expect(name).toMatch(/^alice-[0-9a-z]{4}\.demo\.eth$/);
+    expect(name).toMatch(/^alice-[0-9a-z]{4}\.soter-demo\.eth$/);
     const state = await backend.getState(name);
     expect(state).toMatchObject({ name, owner: MOCK_OWNER_A, version: 0, pin: null });
   });
