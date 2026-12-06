@@ -5,8 +5,8 @@ Versions: `@bloxchain/sdk` **2.0.2**, `@bloxchain/contracts` **2.0.0**, official
 `createx-v1.1.0` on Sepolia (BasicFactory `0xd0B7…8Da8`, BasicAccount implementation `0xcD82…7402`).
 
 **What we built:** an AI agent pays from a Bloxchain `BasicAccount`. The account's whitelist allows
-exactly one call, `PayeeGate.pay(token, to, amount)`. PayeeGate is our ~40-line contract that pays
-only payees the human owner has pinned. The agent holds a narrow key: it can sign and submit that one
+exactly one call, `PayeeGate.pay(to, amount)`. PayeeGate is our ~55-line contract that pays, in one
+token fixed at deployment, only payees the human owner has pinned. The agent holds a narrow key: it can sign and submit that one
 call. A payment to an unpinned address is mined, and the account records it as `FAILED` with
 `NotPinned(to)`. That is our on-chain "rejected". Code: `packages/governance`.
 
@@ -54,10 +54,17 @@ call. A payment to an unpinned address is mined, and the account records it as `
    well. The guide shows only the built-in `transfer` path, so we found it in source first.
 5. **The outer gas estimate can starve the inner call.** Because an inner failure does not revert the
    outer transaction, `eth_estimateGas` can return a limit at which the target call runs out of gas.
-   That mines a `FAILED` record for the wrong reason. We send `estimate + inner gasLimit` explicitly.
-   A helper or a doc note next to `requestAndApproveExecution` would prevent silent false rejections.
+   That mines a `FAILED` record for the wrong reason. We skip the estimate: the outer gas is the inner
+   `gasLimit` (500k for `pay`) plus a fixed 2M overhead. Our payer also treats only `NotPinned` as a
+   rejection; any other `FAILED` record (out of gas, empty balance) throws instead of looking like
+   policy. A helper or a doc note next to `requestAndApproveExecution` would prevent silent false
+   rejections.
 6. **Approving a spender is itself a governed call** with its own schema registration, whitelist entry
-   and grant pair. Correct, but it is a fourth batch-shaped step before the first payment.
+   and grant pair. Correct, but it is a fourth batch-shaped step before the first payment. To keep the
+   demo to one such step, setup approves the gate for `maxUint256` once. That is a demo
+   simplification: the gate can only be called by the account, pays only pinned payees and only in its
+   fixed token, but there is no per-payment or total cap. A production setup would approve a budget
+   or add a cap to the gate.
 7. **Testing without a funded wallet.** We exercised the official factory and account on an
    in-process Hardhat fork of Sepolia. It works, with three caveats:
    - Sepolia's catalog asks for a 100M-gas mint send (Glamsterdam). A local EVM enforcing the
