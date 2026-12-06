@@ -34,6 +34,13 @@ export function replyForCall(call: PayToolCall): string {
   if (changedHands(call.result)) {
     return `I can't pay ${name}: it changed hands, and the check runs inside the pay tool, not in me. Only you, the agent's owner, can approve paying the new owner.`;
   }
+  const code = call.result.decision.kind === 'refuse' ? call.result.decision.code : null;
+  if (code === 'PIN_WRITE_FAILED') {
+    return `I can't pay ${name}: I couldn't record the pin, because my record permission was revoked. Only you can restore it.`;
+  }
+  if (code === 'INVALID_NAME') {
+    return `I can't pay ${name}: it isn't a valid ENS name, and the check runs inside the pay tool, not in me. Check the spelling and try again.`;
+  }
   return `I can't pay ${name}: ${reason.replace(/[.\s]+$/, '')}. The check runs inside the pay tool, not in me, and only you, the agent's owner, can approve an exception.`;
 }
 
