@@ -253,7 +253,7 @@ function OwnerControls({ demo }: { demo: Demo }) {
             <Button
               variant="secondary"
               className="mt-3"
-              onClick={() => demo.openRefusalId && demo.actions.override(demo.openRefusalId)}
+              onClick={() => demo.openRefusalId && demo.actions.override(demo.openRefusalId, true)}
               busy={demo.busy?.action === "override"}
               disabled={!!demo.busy && demo.busy.action !== "override"}
             >
