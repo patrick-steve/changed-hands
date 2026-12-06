@@ -1,0 +1,32 @@
+{
+  "name": "@changed-hands/governance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bloxchain governed account Payer: the agent pays only through PayeeGate, and the gate pays only pinned owners.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "compile": "node scripts/compile.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:fork": "vitest run --config vitest.fork.config.ts",
+    "setup:sepolia": "tsx ../../scripts/setup-governance.ts"
+  },
+  "dependencies": {
+    "@bloxchain/contracts": "2.0.0",
+    "@bloxchain/sdk": "2.0.2",
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "hardhat": "2.30.0",
+    "solc": "0.8.35",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
