@@ -3,7 +3,7 @@
 // and the governed account accordingly. All I/O is injected; nothing here touches
 // the network directly.
 import { decide, sameAddress, tryNormalizeName } from './decide';
-import { OverrideRejectedError, verifyOverride } from './override';
+import { DEFAULT_CHAIN_ID, OverrideRejectedError, verifyOverride } from './override';
 import type {
   Decision,
   GuardDeps,
@@ -57,6 +57,7 @@ export class Guard {
   private readonly clock: () => number;
   private readonly attemptOnRefuse: boolean;
   private readonly overrideSigner: Hex | undefined;
+  private readonly chainId: number;
 
   constructor(deps: GuardDeps) {
     this.reader = deps.reader;
@@ -65,6 +66,7 @@ export class Guard {
     this.clock = deps.clock ?? systemClock;
     this.attemptOnRefuse = deps.attemptOnRefuse ?? true;
     this.overrideSigner = deps.overrideSigner;
+    this.chainId = deps.chainId ?? DEFAULT_CHAIN_ID;
   }
 
   async safePay(name: string, amount: string, opts: SafePayOptions = {}): Promise<SafePayResult> {
@@ -142,15 +144,20 @@ export class Guard {
       signature: overrideBy.signature,
       claimedSigner: overrideBy.signer,
       expectedSigner: this.overrideSigner,
+      chainId: this.chainId,
     });
     if (decision.kind === 'refuse' && decision.code !== 'VERSION_CHANGED') {
       throw new OverrideRejectedError(`Override refused: ${decision.reason}`);
     }
-    const withOverride: Base = { ...base, override: { signer } };
-    if (decision.kind === 'refuse' || decision.kind === 'warn') {
-      withOverride.reason = `${decision.reason}; paying the new owner on the agent owner's signed override`;
-    }
-    if (decision.kind === 'pay') return this.payPinned(withOverride, key, current, pin, amount, nowSec);
+    // Only a refusal or a warning needs the override; pin/pay proceed as normal and
+    // the result does not claim an override was used.
+    if (decision.kind === 'pay') return this.payPinned(base, key, current, pin, amount, nowSec);
+    if (decision.kind === 'pin') return this.pinAndPay(base, key, current, amount, nowSec);
+    const withOverride: Base = {
+      ...base,
+      override: { signer },
+      reason: `${decision.reason}; paying the new owner on the agent owner's signed override`,
+    };
     return this.pinAndPay(withOverride, key, current, amount, nowSec);
   }
 

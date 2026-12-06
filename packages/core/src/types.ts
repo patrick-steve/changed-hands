@@ -112,6 +112,8 @@ export interface GuardDeps {
   attemptOnRefuse?: boolean;
   /** The only address whose EIP-191 signature can override a refusal. No signer = no overrides. */
   overrideSigner?: Hex;
+  /** Chain id bound into the override message. Default 11155111 (Sepolia). */
+  chainId?: number;
 }
 
 export interface SafePayOptions {

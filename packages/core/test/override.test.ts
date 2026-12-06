@@ -2,7 +2,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import { FakeNameReader, FakePayer, InMemoryPinStore } from '../src/fakes';
 import { Guard } from '../src/guard';
-import { OverrideRejectedError, overrideMessage } from '../src/override';
+import { DEFAULT_CHAIN_ID, OverrideRejectedError, overrideMessage } from '../src/override';
 import type { Hex } from '../src/types';
 import { ALICE, ALICE_HOT, BOB, NAME, NOW, snapshot } from './helpers';
 
@@ -39,8 +39,14 @@ async function expectRejectedWithoutPaying(s: ReturnType<typeof setup>, p: Promi
 describe('overrideMessage', () => {
   it('builds the exact string, normalising name and owner', () => {
     expect(overrideMessage(' Alice.Demo.ETH ', '0xB0B0000000000000000000000000000000000003', 2n)).toBe(
-      'changed-hands:override:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2',
+      'changed-hands:override:11155111:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2',
     );
+  });
+
+  it('binds the chain id (default Sepolia 11155111)', () => {
+    expect(overrideMessage(NAME, BOB, 2n, 1)).toBe('changed-hands:override:1:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2');
+    expect(overrideMessage(NAME, BOB, 2n)).toBe(overrideMessage(NAME, BOB, 2n, DEFAULT_CHAIN_ID));
+    expect(DEFAULT_CHAIN_ID).toBe(11155111);
   });
 });
 
@@ -147,7 +153,7 @@ describe('Guard: owner-signed override', () => {
     await expectRejectedWithoutPaying(
       s,
       s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
-      /not the owner's signature over "changed-hands:override:alice.demo.eth:0xb0b0/,
+      /not the owner's signature over "changed-hands:override:11155111:alice.demo.eth:0xb0b0/,
     );
   });
 
@@ -181,8 +187,40 @@ describe('Guard: owner-signed override', () => {
     await expectRejectedWithoutPaying(
       s,
       s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
-      /not the owner's signature over "changed-hands:override:alice.demo.eth:0xb0b0000000000000000000000000000000000003:3"/,
+      /not the owner's signature over "changed-hands:override:11155111:alice.demo.eth:0xb0b0000000000000000000000000000000000003:3"/,
     );
+  });
+
+  it('wrong chain: a mainnet signature does not unlock the Sepolia guard', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n, 1) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /another chain/,
+    );
+  });
+
+  it('a guard configured for another chain verifies against that chain id', async () => {
+    const reader = new FakeNameReader([snapshot()]);
+    const payer = new FakePayer();
+    const guard = new Guard({ reader, store: new InMemoryPinStore(), payer, clock: () => NOW, overrideSigner: owner.address, chainId: 1 });
+    await guard.safePay(NAME, '5');
+    reader.update(NAME, { owner: BOB, resolvedAddress: BOB, version: 2n });
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n, 1) });
+    expect((await guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } })).verdict).toBe('paid');
+  });
+
+  it('a valid override on a payment that needs none does not set override or change the reason', async () => {
+    const s = setup();
+    await s.guard.safePay(NAME, '5');
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, ALICE, 1n) });
+    const r = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } });
+    expect(r.decision.kind).toBe('pay');
+    expect(r.verdict).toBe('paid');
+    expect(r.override).toBeUndefined();
+    expect(r.reason).toBe('alice.demo.eth has the same owner and version as pinned');
   });
 
   it('malformed signature is refused', async () => {
