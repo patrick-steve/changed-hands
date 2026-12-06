@@ -186,7 +186,7 @@ function LedgerRowView({ row, label }: { row: LedgerRow; label: (a: string) => s
         <p className="flex flex-wrap items-baseline gap-x-1.5 text-[13px]">
           <span className="text-ink">You approved {label(row.to)} once</span>
           <span aria-hidden className="text-muted">·</span>
-          <ChainLink value={row.txHash} label="tx" />
+          <ChainLink value={row.txHash} prefix="tx" />
         </p>
         <p className="col-start-2 font-mono text-[13px] text-muted">payee {short(row.to)} pinned</p>
       </li>
@@ -201,7 +201,7 @@ function LedgerRowView({ row, label }: { row: LedgerRow; label: (a: string) => s
           {ok ? (row.reason ?? "COMPLETED") : `reverted${row.reason ? `: ${shortenInline(row.reason)}` : ""}`}
         </span>
         <span aria-hidden className="text-muted">·</span>
-        <ChainLink value={row.txHash} label="tx" />
+        <ChainLink value={row.txHash} prefix="tx" />
       </p>
       <p className="col-start-2 font-mono text-[13px] text-muted">
         {row.amount} USDC to {short(row.to)}

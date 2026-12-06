@@ -50,3 +50,19 @@
   }
   .ch-version-out { display: none; }
 }
+
+/* First-run hint: the first button breathes until the visitor clicks it. Shadow only, no layout. */
+@keyframes ch-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ch-accent), transparent 55%); }
+  70% { box-shadow: 0 0 0 10px color-mix(in oklab, var(--ch-accent), transparent 100%); }
+  100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--ch-accent), transparent 100%); }
+}
+.ch-pulse { animation: ch-pulse 2.2s var(--ease-out-quart) infinite; }
+.ch-pulse:hover, .ch-pulse:focus-visible { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-pulse { animation: none !important; }
+}
+
+/* Recording mode (/demo?record=1): hide the Next.js dev indicator so video frames stay clean. */
+body:has([data-record]) nextjs-portal { display: none !important; }

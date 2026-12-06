@@ -37,13 +37,13 @@ function Mute() {
     );
   const total = data.inflows.reduce((a, b) => a + b.amountUsd, 0);
   return (
-    <div>
+    <div className="min-w-0">
       <h3 className="font-display text-[26px] leading-tight tracking-[-0.03em] text-ink">
         {data.reRegisteredAt ? `On ${day(data.reRegisteredAt)}, ${data.name} changed hands.` : `${data.name} changed hands.`}
       </h3>
       <dl className="mt-4 divide-y divide-line border-y border-line text-[15px]">
         {data.previousOwner && (
-          <div className="grid gap-1 py-3 sm:grid-cols-[9.5rem_1fr]">
+          <div className="grid gap-1 py-3 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
             <dt className="text-[13px] text-muted">Old owner</dt>
             <dd>
               <ChainLink value={data.previousOwner} kind="address" explorer={MAINNET} />
@@ -53,7 +53,7 @@ function Mute() {
                   {data.inflows.map((f, i) => (
                     <span key={f.txHash}>
                       {i > 0 && ", "}
-                      <ChainLink value={f.txHash} explorer={MAINNET} label={day(f.at)} />
+                      <ChainLink value={f.txHash} explorer={MAINNET} prefix={day(f.at)} />
                     </span>
                   ))}
                 </span>
@@ -62,11 +62,11 @@ function Mute() {
           </div>
         )}
         {data.newOwner && (
-          <div className="grid gap-1 py-3 sm:grid-cols-[9.5rem_1fr]">
+          <div className="grid gap-1 py-3 sm:grid-cols-[9.5rem_minmax(0,1fr)]">
             <dt className="text-[13px] text-muted">Re-registered by</dt>
             <dd className="flex flex-wrap items-baseline gap-x-3">
               <ChainLink value={data.newOwner} kind="address" explorer={MAINNET} />
-              {data.reRegisteredTx && <ChainLink value={data.reRegisteredTx} explorer={MAINNET} label="re-registration tx" />}
+              {data.reRegisteredTx && <ChainLink value={data.reRegisteredTx} explorer={MAINNET} prefix="re-registration tx" />}
             </dd>
           </div>
         )}
@@ -103,7 +103,7 @@ function Check() {
     }
   };
   return (
-    <div>
+    <div className="min-w-0">
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -156,7 +156,7 @@ function Check() {
                   </span>
                 )}
                 {res.reRegisteredAt && <span>re-registered {day(res.reRegisteredAt)}</span>}
-                {res.reRegisteredTx && <ChainLink value={res.reRegisteredTx} explorer={MAINNET} label="tx" />}
+                {res.reRegisteredTx && <ChainLink value={res.reRegisteredTx} explorer={MAINNET} prefix="tx" />}
               </p>
             )}
           </div>
@@ -164,7 +164,7 @@ function Check() {
         {!res && !err && !notice && !busy && (
           <p className="text-[13px] text-muted">
             Try{" "}
-            <button type="button" className="font-mono text-ink underline decoration-line-strong underline-offset-4" onClick={() => { setQ("mute.eth"); void run("mute.eth"); }}>
+            <button type="button" className="inline-flex min-h-11 items-center font-mono text-ink underline decoration-line-strong underline-offset-4" onClick={() => { setQ("mute.eth"); void run("mute.eth"); }}>
               mute.eth
             </button>
             , or a name you pay.
@@ -184,7 +184,7 @@ export function Mainnet() {
       <p className="mt-2 max-w-[60ch] text-[16px] text-muted">The same question, asked of real .eth names: did it change hands? Read live from Ethereum.</p>
       <div className="mt-8 grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
         <Mute />
-        <div>
+        <div className="min-w-0">
           <h3 className="text-[17px] font-medium text-ink">Check any name</h3>
           <p className="mb-3 mt-1 text-[15px] text-muted">Did it change hands since someone last paid it?</p>
           <Check />

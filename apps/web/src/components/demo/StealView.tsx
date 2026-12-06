@@ -54,7 +54,7 @@ export function StealView({ name }: { name: string }) {
 
   return (
     <main id="main" className="mx-auto flex min-h-[100svh] max-w-md flex-col px-5 pb-10 pt-8">
-      <p className="text-[13px] text-muted">Soter · live demo on Sepolia</p>
+      <p className="text-[13px] text-muted">Soter · live demo</p>
       <h1 className="mt-3 font-display text-[40px] leading-[1.05] tracking-[-0.04em] text-ink">
         {took ? "It's yours." : "Steal this name."}
       </h1>
@@ -98,7 +98,7 @@ export function StealView({ name }: { name: string }) {
               <span>
                 you: <ChainLink value={took.newOwner} kind="address" />
               </span>
-              <ChainLink value={took.txHash} label="re-registration tx" />
+              <ChainLink value={took.txHash} prefix="re-registration tx" />
             </p>
           </>
         ) : alreadyTaken ? (
@@ -111,7 +111,7 @@ export function StealView({ name }: { name: string }) {
                 {busy ? `Re-registering · ${elapsed} s` : "Take this name"}
               </Button>
             )}
-            {busy && elapsed >= 20 && <p className="text-[13px] text-muted">Sepolia is slow right now. Still waiting, no need to tap again.</p>}
+            {busy && elapsed >= 20 && <p className="text-[13px] text-muted">The network is slow right now. Still waiting, no need to tap again.</p>}
             <p className="text-[13px] text-muted">No wallet needed. We pay the gas and give you a fresh address.</p>
           </>
         )}

@@ -7,11 +7,15 @@ import "./demo.css";
 export const metadata: Metadata = {
   title: "Steal Alice's name · Soter live demo",
   description:
-    "Take an ENS name from Alice, then watch your AI agent refuse to pay you. Real Sepolia transactions, no wallet needed.",
+    "Take an ENS name from Alice, then watch your AI agent refuse to pay you. No wallet needed.",
 };
 
-export default async function Demo({ searchParams }: { searchParams: Promise<{ steal?: string | string[] }> }) {
-  const { steal } = await searchParams;
-  const name = Array.isArray(steal) ? steal[0] : steal;
-  return <DemoApp steal={name?.trim() || undefined} />;
+type Params = { steal?: string | string[]; record?: string | string[] };
+const first = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+
+export default async function Demo({ searchParams }: { searchParams: Promise<Params> }) {
+  const p = await searchParams;
+  const name = first(p.steal)?.trim();
+  // /demo?record=1: clean frames for the video (no free-text chat, no Next dev indicator).
+  return <DemoApp steal={name || undefined} record={first(p.record) === "1"} />;
 }

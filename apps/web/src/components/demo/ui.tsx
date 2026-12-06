@@ -67,12 +67,15 @@ export function ChainLink({
   kind = "tx",
   explorer = SEPOLIA,
   label,
+  prefix,
   className,
 }: {
   value: Hex | string;
   kind?: "tx" | "address";
   explorer?: string;
   label?: ReactNode;
+  /** Words before the short hash, e.g. "payment tx": the hash itself always shows. */
+  prefix?: string;
   className?: string;
 }) {
   return (
@@ -86,6 +89,7 @@ export function ChainLink({
       )}
       title={value}
     >
+      {prefix && <span className="font-sans text-muted">{prefix} </span>}
       {label ?? short(value)}
       <span aria-hidden className="ml-0.5 text-muted">↗</span>
       <span className="sr-only"> (opens Etherscan)</span>
