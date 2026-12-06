@@ -402,9 +402,17 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     },
 
     async override({ name }) {
-      // MOCK: any signature (or 'demo-owner') counts as the owner's approval.
+      // MOCK: any non-empty hex signature (or 'demo-owner') counts as the
+      // owner's approval.
       await delay();
       const s = getSession(name);
+      // Only a payment refused for changed hands can be overridden.
+      if (!s.pin || s.pin.version === s.version) {
+        throw new DemoError(
+          409,
+          `Nothing to override: ${name} has not changed hands since it was pinned.`,
+        );
+      }
       const pin = writePin(s);
       return paid(
         s,

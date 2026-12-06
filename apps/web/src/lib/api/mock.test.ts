@@ -111,8 +111,18 @@ describe('mock demo engine: the full story', () => {
     expect(result.payment?.to).toBe(take.newOwner);
     expect(result.pin).toMatchObject({ owner: take.newOwner, version: 2 });
 
-    // The guard now trusts the re-pinned owner.
+    // The guard now trusts the re-pinned owner, so a second override is a 409.
     expect((await backend.pay({ name, amount: '5' })).verdict).toBe('paid');
+    await expect(backend.override({ name, signature: 'demo-owner' })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('override is a 409 unless the name changed hands since its pin', async () => {
+    const override = () => backend.override({ name, signature: 'demo-owner' });
+    await expect(override()).rejects.toMatchObject({ status: 409 }); // no pin yet
+    await backend.pay({ name, amount: '5' });
+    await expect(override()).rejects.toMatchObject({ status: 409 }); // pin still current
   });
 
   it('revoke returns a tx hash and later pin writes fail', async () => {
