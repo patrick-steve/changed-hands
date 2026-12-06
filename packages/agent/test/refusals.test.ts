@@ -4,7 +4,7 @@ import { createPaymentAgent } from '../src/agent';
 import { toApiJson } from '../src/json';
 import { runPayTool, toolResultForModel } from '../src/tool';
 import type { PayToolCall } from '../src/tool';
-import { replyForCall, replyIsFaithful } from '../src/voice';
+import { replyForCall } from '../src/voice';
 import { ALICE, NAME, setup } from './helpers';
 
 const ctx = { defaultName: NAME };
@@ -39,8 +39,6 @@ describe('PIN_WRITE_FAILED (owner revoked the pin-writing role)', () => {
     const shown = JSON.parse(toolResultForModel(out.call));
     expect(shown).toMatchObject({ verdict: 'refused' });
     expect(shown.next).toMatch(/did NOT happen/);
-    // an LLM that claims success is replaced by the template
-    expect(replyIsFaithful(`Paid 5 USDC to ${NAME}.`, out.call)).toBe(false);
   });
 });
 

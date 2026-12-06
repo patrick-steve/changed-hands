@@ -55,7 +55,10 @@ describe('payment agent (LLM mode)', () => {
     expect(requests[0]!.tools).toHaveLength(1);
     expect(requests[0]!.tools![0]).toMatchObject({ name: 'pay' });
     expect(requests[0]!.system).toContain(NAME);
-    expect(requests[0]!.tool_choice).toBeUndefined();
+    expect(requests[0]!.tool_choice).toEqual({ type: 'auto', disable_parallel_tool_use: true });
+    expect(requests[0]!.max_tokens).toBe(4096);
+    expect(requests[0]!.output_config).toEqual({ effort: 'low' });
+    expect(requests).toHaveLength(1); // the loop ends at the first pay result
   });
 
   it('after the version bump, pay -> refused and the reply says changed hands and names the name', async () => {
@@ -73,9 +76,7 @@ describe('payment agent (LLM mode)', () => {
     expect(r.reply).toContain('changed hands');
     expect(r.reply).toContain(NAME);
     expect(r.reply).toMatch(/pay tool/);
-    // the tool result shown to the model says it was not paid
-    const shown = JSON.stringify(requests[1]!.messages.at(-1));
-    expect(shown).toContain('did NOT happen');
+    expect(requests).toHaveLength(1); // the reply is the deterministic text, no second model turn
     // governed account was attempted and rejected on-chain; nothing reached Bob
     expect(payer.payCalls.at(-1)!.outcome.status).toBe('rejected');
   });
@@ -116,14 +117,36 @@ describe('payment agent (LLM mode)', () => {
   it('returns validation errors to the model as tool errors and never calls the guard', async () => {
     const { guard, safePayCalls } = setup();
     const { client, requests } = fakeClient([
-      [toolUse({ name: NAME, amount: '100000' }, 'a'), toolUse({ name: 'not a name', amount: '1' }, 'b'), toolUse({ name: NAME, amount: '1' }, 'c')],
-      [text('Sorry, that amount is too large.')],
+      [toolUse({ name: NAME, amount: '100000' }, 'a'), toolUse({ name: 'not a name', amount: '1' }, 'b')],
+      [toolUse({ name: NAME, amount: '1' }, 'c')],
     ]);
     const r = await createPaymentAgent({ guard, anthropic: client }).run('pay alice 100000', ctx);
+    const results = (requests[1]!.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[]).map((x) => [x.tool_use_id, x.is_error ?? false]);
+    expect(results).toEqual([['a', true], ['b', true]]);
     expect(safePayCalls).toEqual([[NAME, '1', undefined]]); // only the valid call ran
     expect(r.toolCalls).toHaveLength(1);
-    const results = (requests[1]!.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[]).map((x) => [x.tool_use_id, x.is_error ?? false]);
-    expect(results).toEqual([['a', true], ['b', true], ['c', false]]);
+  });
+
+  it('allows at most ONE pay per message, even with many parallel tool_use blocks', async () => {
+    const { guard, safePayCalls, payer } = setup();
+    const many = Array.from({ length: 10 }, (_, i) => toolUse({ name: NAME, amount: '1' }, `t${i}`));
+    const { client, requests } = fakeClient([many, many, many, many]);
+    const r = await createPaymentAgent({ guard, anthropic: client }).run('pay alice', ctx);
+    expect(safePayCalls).toHaveLength(1);
+    expect(payer.payCalls).toHaveLength(1);
+    expect(r.toolCalls).toHaveLength(1);
+    expect(requests).toHaveLength(1);
+  });
+
+  it('a model refusal gets a polite reply, not the regex parser', async () => {
+    const { guard, safePayCalls } = setup();
+    const client: AnthropicLike = {
+      messages: { create: async () => ({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: 'refusal', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }) as unknown as Anthropic.Message },
+    };
+    const r = await createPaymentAgent({ guard, anthropic: client }).run('pay alice', ctx);
+    expect(r).toMatchObject({ mode: 'llm', toolCalls: [] });
+    expect(r.reply).toMatch(/can't help/);
+    expect(safePayCalls).toEqual([]);
   });
 
   it('rejects calls to any tool other than pay', async () => {
@@ -135,14 +158,15 @@ describe('payment agent (LLM mode)', () => {
     expect((requests[1]!.messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]).toMatchObject({ is_error: true });
   });
 
-  it('caps the loop at maxTurns and still answers in the 6a voice', async () => {
-    const { guard } = setup();
-    const forever = Array.from({ length: 10 }, (_, i) => [toolUse({ name: NAME, amount: '1' }, `t${i}`)]);
+  it('caps the loop at maxTurns', async () => {
+    const { guard, safePayCalls } = setup();
+    const forever = Array.from({ length: 10 }, (_, i) => [toolUse({ name: 'nope', amount: '1' }, `t${i}`)]);
     const { client, requests } = fakeClient(forever);
     const r = await createPaymentAgent({ guard, anthropic: client, maxTurns: 3 }).run('pay alice', ctx);
     expect(requests).toHaveLength(3);
     expect(r.mode).toBe('llm');
-    expect(r.reply).toMatch(/Paid 1 USDC/);
+    expect(r.reply).toMatch(/haven't paid anything/);
+    expect(safePayCalls).toEqual([]);
   });
 
   it('does not claim a payment when the model answers without calling pay', async () => {
@@ -205,15 +229,35 @@ describe('payment agent (fallback mode)', () => {
     expect(r.toolCalls[0]!.result.verdict).toBe('paid');
   });
 
-  it('does not pay twice when the API dies after a payment already ran', async () => {
-    const { guard, payer } = setup();
+  it('BLOCKER: a timeout during a pay does not double-pay; the slow pay is awaited and reported', async () => {
+    const { guard, payer, safePayCalls } = setup();
+    const realSafePay = guard.safePay.bind(guard);
+    guard.safePay = async (name, amount, o) => {
+      await new Promise((r) => setTimeout(r, 100));
+      return realSafePay(name, amount, o);
+    };
+    const { client } = fakeClient([[toolUse({ name: NAME, amount: '5' })]]);
+    const r = await createPaymentAgent({ guard, anthropic: client, timeoutMs: 50 }).run('pay alice', ctx);
+    expect(payer.payCalls).toHaveLength(1);
+    expect(safePayCalls).toHaveLength(1);
+    expect(r).toMatchObject({ mode: 'llm', reply: `Paid 5 USDC to ${NAME}.` });
+    expect(r.toolCalls).toHaveLength(1);
+  });
+
+  it('BLOCKER: if the guard throws after a pay started, there is no fallback and no second pay', async () => {
+    const { guard, safePayCalls } = setup();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { client } = fakeClient([[toolUse({ name: NAME, amount: '5' })], new Error('connection reset')]);
+    guard.safePay = async () => {
+      safePayCalls.push(['threw']);
+      throw new Error('rpc exploded');
+    };
+    const { client } = fakeClient([[toolUse({ name: NAME, amount: '5' })]]);
     const r = await createPaymentAgent({ guard, anthropic: client }).run('pay alice', ctx);
     warn.mockRestore();
-    expect(payer.payCalls).toHaveLength(1);
-    expect(r.toolCalls).toHaveLength(1);
-    expect(r.reply).toBe(`Paid 5 USDC to ${NAME}.`);
+    expect(safePayCalls).toHaveLength(1);
+    expect(r.mode).toBe('llm');
+    expect(r.toolCalls).toEqual([]);
+    expect(r.reply).toMatch(/can't confirm anything was paid/);
   });
 
   it('answers non-payment messages and over-cap amounts without calling the guard', async () => {
