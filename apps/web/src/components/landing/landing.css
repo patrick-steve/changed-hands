@@ -248,3 +248,11 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 .lp-proof__text:has(.lp-check) .lp-footnote { margin-bottom: 0; }
 .lp-proof__text .lp-check { margin-top: 16px; padding: 14px; gap: 10px; }
 .lp-proof__text .lp-check__examples { margin-top: 8px; }
+/* the check box never widens its column (phone bleed) */
+.lp-proof__text, .lp-check, .lp-check__form, .lp-check__row { min-width: 0; }
+.lp-check { grid-template-columns: minmax(0, 1fr); }
+.lp-check__input { width: 100%; }
+@media (max-width: 639px) {
+  #governed { --hm: 1; }
+  .lp-check__row .btn { padding-inline: 16px; }
+}
