@@ -48,7 +48,7 @@ export function Governed() {
             <div className="ui ui-ledger lp-ledger">
               <div className="lp-ledger__head">
                 <span>Governed account</span>
-                <span className="mono muted">Bloxchain · Sepolia</span>
+                <span className="mono muted">{CLAIMS.SEPOLIA.live ? "Bloxchain · Sepolia" : "Bloxchain"}</span>
               </div>
               <dl className="lp-ledger__policy">
                 <div>
@@ -65,7 +65,7 @@ export function Governed() {
                   <li key={r.kind}>
                     <Stamp kind={r.kind} />
                     <span className="lp-ledger__what">
-                      5 USDC to <span className="mono">alice-7k2q.demo.eth</span>
+                      5 USDC to <span className="mono">alice-7k2q.soter-demo.eth</span>
                       <span className="muted"> · {r.to}</span>
                     </span>
                     <span className="mono lp-ledger__detail">{r.detail}</span>

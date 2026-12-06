@@ -13,7 +13,7 @@ export function NoTalkChat({ large = true }: { large?: boolean }) {
           <p className="lp-msg lp-msg--me" aria-hidden="true">Pay alice the same as last time.</p>
           <div className="lp-msg lp-msg--bot" aria-hidden="true">
             <Stamp kind="refused" />
-            <p>alice-7k2q.demo.eth changed hands 2 minutes ago. Do you want to pay the new owner?</p>
+            <p>alice-7k2q.soter-demo.eth changed hands 2 minutes ago. Do you want to pay the new owner?</p>
           </div>
         </>
       )}
