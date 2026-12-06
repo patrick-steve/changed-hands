@@ -25,5 +25,11 @@ export {
   saltFor,
 } from './demo-registry';
 export type { DemoRegistry, DemoRegistryConfig, ProxyDeployment, RegisterResult } from './demo-registry';
+export { CorruptPinRecordError, PINS_KEY, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from './pin-map';
+export type { PinMap } from './pin-map';
+export { EnsPinStore, PinWriteRevokedError, PinWriteUnverifiedError } from './pin-store';
+export type { EnsPinStoreOptions } from './pin-store';
+export { grantPinRole, hasPinRole, revokePinRole, textKeyResource } from './pin-role';
+export type { PinRoleOptions } from './pin-role';
 export { SETUP_MIN_BALANCE_WEI, setupDemoParent } from './setup';
 export type { DemoDeployment, SetupOptions } from './setup';

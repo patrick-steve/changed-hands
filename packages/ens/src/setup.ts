@@ -11,6 +11,7 @@
 //   5. UserRegistry.setParent(ETHRegistry, label) (metadata / reverse only)
 //   6. grant the relayer the registrar + unregister roles on the UserRegistry
 //      (and setAddress on the resolver) unless it already holds them
+//   7. if an agent is given, delegate it the changedhands.pins setter role
 import { concat, keccak256, stringToBytes } from 'viem';
 import {
   ethRegistrarAbi,
@@ -22,6 +23,8 @@ import {
 import type { EnsV2Addresses } from './addresses';
 import type { Hex } from '@changed-hands/core';
 import { deployPermissionedResolver, deployUserRegistry, saltFor } from './demo-registry';
+import { PINS_KEY } from './pin-map';
+import { grantPinRole, hasPinRole } from './pin-role';
 import { REGISTRY_ROLES, RESOLVER_ROLES } from './roles';
 import { RegistryStatus, labelId } from './state';
 import { addressesOf, chainNow, write, type WriteDeps } from './tx';
@@ -33,6 +36,9 @@ export interface DemoDeployment {
   parent: string;
   owner: Hex;
   relayer: Hex;
+  /** The agent allowed to write pins, and where they live (EnsPinStore options). */
+  agent?: Hex;
+  pins?: { recordName: string; key: string };
   userRegistry: Hex;
   permissionedResolver: Hex;
   parentExpiresAt: number;
@@ -46,6 +52,8 @@ export interface SetupOptions {
   parentLabel: string;
   /** Address that runs "Take this name". Defaults to the deployer. */
   relayer?: Hex;
+  /** Agent to delegate the pins-key setter role to (skipped when absent). */
+  agent?: Hex;
   /** Private seed for the commit secret (e.g. keccak256 of the deployer key), so a rerun reuses the commitment. */
   secretSeed: Hex;
   /** Registration length; defaults to the registrar's MIN_REGISTER_DURATION (28 days). */
@@ -255,6 +263,16 @@ export async function setupDemoParent(deps: WriteDeps, opts: SetupOptions): Prom
     done(`grant relayer setAddress on the resolver`, txs.grantRelayerResolverRoles);
   }
 
+  // 7. Agent's pins-key role (pins live in changedhands.pins under the parent)
+  if (opts.agent) {
+    if (await hasPinRole(publicClient, { resolver: res.address, agent: opts.agent })) {
+      skip(`agent ${opts.agent} already holds the ${PINS_KEY} setter role`);
+    } else {
+      txs.grantAgentPinRole = (await grantPinRole(deps, { resolver: res.address, agent: opts.agent, recordName: parent })).txHash;
+      done(`grant agent ${opts.agent} setText on "${PINS_KEY}" only`, txs.grantAgentPinRole);
+    }
+  }
+
   const final = await parentState();
   return {
     network: deps.walletClient.chain.name.toLowerCase(),
@@ -262,6 +280,7 @@ export async function setupDemoParent(deps: WriteDeps, opts: SetupOptions): Prom
     parent,
     owner: me,
     relayer,
+    ...(opts.agent ? { agent: opts.agent, pins: { recordName: parent, key: PINS_KEY } } : {}),
     userRegistry: reg.address,
     permissionedResolver: res.address,
     parentExpiresAt: Number(final.expiry),
