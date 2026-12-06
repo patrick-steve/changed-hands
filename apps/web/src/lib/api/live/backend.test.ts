@@ -40,7 +40,7 @@ function harness(opts: { anthropic?: AnthropicLike } = {}) {
   const pending = new PendingTxs();
   const clock = () => now;
   const guard = new Guard({
-    reader: scopeReader(reader, PARENT),
+    reader: scopeReader(reader, PARENT, { staleRetries: 0 }),
     store,
     payer,
     clock,
@@ -53,7 +53,7 @@ function harness(opts: { anthropic?: AnthropicLike } = {}) {
 
   const deps: LiveDeps = {
     guard,
-    reader: scopeReader(reader, PARENT),
+    reader: scopeReader(reader, PARENT, { staleRetries: 0 }),
     store,
     agent: createPaymentAgent({ guard: fileUnderPaidName(guard, pending), rethrow: isApiError, ...(opts.anthropic ? { anthropic: opts.anthropic } : {}) }),
     parent: PARENT,
@@ -378,5 +378,36 @@ describe('live backend over core fakes', () => {
     };
     await backend.agent({ name: mine.name, message: `pay ${other.name} 2` });
     expect(seen).toEqual([undefined, { kind: 'pay', txHash: fakeTxHash('inflight', 1) }]);
+  });
+});
+
+describe('scopeReader: stale RPC reads right after a session', () => {
+  const NAME = `alice-zz99.${PARENT}`;
+  const snap = (owner: Hex | null, addr: Hex | null) => ({
+    name: NAME, owner, resolvedAddress: addr, version: 0n, expiresAt: 0, source: 'v2' as const, readAt: 0,
+  });
+  const A = '0x00000000000000000000000000000000000000a1' as Hex;
+
+  it('re-reads a demo name that looks unregistered until the register shows up', async () => {
+    const read = vi.fn()
+      .mockResolvedValueOnce(snap(null, null))
+      .mockResolvedValueOnce(snap(A, null))
+      .mockResolvedValueOnce(snap(A, A));
+    const r = scopeReader({ read }, PARENT, { staleDelayMs: 1 });
+    await expect(r.read(NAME)).resolves.toMatchObject({ owner: A, resolvedAddress: A });
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after staleRetries and returns what it read', async () => {
+    const read = vi.fn().mockResolvedValue(snap(null, null));
+    const r = scopeReader({ read }, PARENT, { staleRetries: 2, staleDelayMs: 1 });
+    await expect(r.read(NAME)).resolves.toMatchObject({ owner: null });
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects names outside the demo parent without reading', async () => {
+    const read = vi.fn();
+    await expect(scopeReader({ read }, PARENT).read('vitalik.eth')).rejects.toBeInstanceOf(DemoError);
+    expect(read).not.toHaveBeenCalled();
   });
 });
