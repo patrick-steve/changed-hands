@@ -74,7 +74,7 @@ export const TESTED = {
     { count: 97, label: "tests", what: "agent loop" },
     { count: 19, label: "fork tests", what: "Bloxchain governed account" },
   ],
-  caption: "Every component went through adversarial review before merging.",
+  caption: "Every guard, chain and agent package went through independent adversarial review before merging.",
 } as const;
 
 export function publishLine(): string {
