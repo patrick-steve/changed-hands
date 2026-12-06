@@ -1,3 +1,4 @@
+import { remainingMs, sanitize } from './boundary';
 import { REQUEST_TIMEOUT_MS } from './constants';
 import { UpstreamError } from './types';
 
@@ -14,7 +15,7 @@ export async function getJson<T>(url: string): Promise<T> {
     try {
       const res = await fetch(url, {
         headers: { accept: 'application/json' },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.max(1, Math.min(REQUEST_TIMEOUT_MS, remainingMs()))),
       });
       if (res.ok) return (await res.json()) as T;
       lastError = new Error(`HTTP ${res.status} from ${new URL(url).host}`);
@@ -23,7 +24,12 @@ export async function getJson<T>(url: string): Promise<T> {
     } catch (e) {
       lastError = e;
     }
-    if (attempt === 0) await sleep(retryAfterMs);
+    // Cap the backoff so the retry still fits inside the call's deadline.
+    if (attempt === 0) {
+      const wait = Math.min(retryAfterMs, remainingMs() - 1_500);
+      if (wait <= 0) break;
+      await sleep(wait);
+    }
   }
-  throw new UpstreamError(`Request failed: ${url.replace(/apikey=[^&]+/, "apikey=***")} (${(lastError as Error)?.message ?? lastError})`, lastError);
+  throw new UpstreamError(sanitize(`Request failed: ${url} (${(lastError as Error)?.message ?? lastError})`));
 }

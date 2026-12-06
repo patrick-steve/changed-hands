@@ -1,5 +1,6 @@
 import { formatUnits } from 'viem';
 import { walkInboundTokenTransfers } from './blockscout';
+import { guarded } from './boundary';
 import { cached } from './cache';
 import { MUTE_NAME, MUTE_WINDOW, USDC } from './constants';
 import type { Hex, MutePanel } from './types';
@@ -11,7 +12,7 @@ import { getVerdict } from './verdict';
  * Cached for 5 minutes (the verdict inside it is cached by getVerdict).
  */
 export function getMutePanel(): Promise<MutePanel> {
-  return cached('mute-panel', async () => {
+  return guarded(() => cached('mute-panel', async () => {
     const verdict = await getVerdict(MUTE_NAME);
     const inflows: MutePanel['inflows'] = [];
     if (verdict.previousOwner) {
@@ -19,7 +20,7 @@ export function getMutePanel(): Promise<MutePanel> {
       inflows.sort((a, b) => a.at - b.at);
     }
     return { ...verdict, inflows };
-  });
+  }));
 }
 
 async function collectUsdcInflows(owner: Hex, out: MutePanel['inflows']): Promise<void> {
