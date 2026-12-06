@@ -19,3 +19,6 @@ coverage/
 *.tsbuildinfo
 .vercel
 .DS_Store
+
+# taste skill local history
+.taste-skill/
