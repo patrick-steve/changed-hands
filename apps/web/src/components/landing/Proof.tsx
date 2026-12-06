@@ -10,7 +10,7 @@ const FIGURES = [
   { label: "Went to someone new, where the previous owner is on record", value: "96%" },
 ];
 
-export function Proof({ mock }: { mock: boolean }) {
+export function Proof() {
   return (
     <section className="section ground-surface" id="proof" aria-labelledby="proof-h">
       <div className="wrap">
@@ -38,7 +38,7 @@ export function Proof({ mock }: { mock: boolean }) {
             {CLAIMS.CHECK.live && <NameCheck />}
           </div>
           <div className="span-6 start-7">
-            <MuteReceipt mock={mock} />
+            <MuteReceipt />
           </div>
         </div>
       </div>

@@ -22,9 +22,6 @@ export const metadata: Metadata = {
   other: { "page-type": "software", "site-kind": "software" },
 };
 
-// Mock data must look mock (STEERING.md rule 7): DEMO_MOCK is on unless set to "0".
-const MOCK = process.env.DEMO_MOCK !== "0";
-
 export default function Home() {
   return (
     <>
@@ -32,7 +29,7 @@ export default function Home() {
       <Nav />
       <main id="top">
         <Hero />
-        <Proof mock={MOCK} />
+        <Proof />
         <HowItWorks />
         <WhyEnsv2 />
         <Governed />
