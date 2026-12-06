@@ -63,7 +63,7 @@ export const STORY = {
   /** "Use it today" (-a9). PLACEHOLDER copy for -77 to confirm; every item is gated in CLAIMS.INTEGRATIONS. */
   useIt: {
     title: "Use it today.",
-    lede: "Four ways in, from one click to one line of code.",
+    lede: "From one click to one line of code.",
     page: { title: "Check a name", body: "Open a page for any .eth name and share the link." },
     api: { title: "Call one URL", body: "One GET request returns whether the name changed hands. Works from any app." },
     mcp: {
