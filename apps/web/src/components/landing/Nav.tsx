@@ -1,3 +1,5 @@
+import { CLAIMS } from "./claims";
+
 export const DEMO_HREF = "/demo";
 export const GITHUB_HREF = "https://github.com/patrick-steve/changed-hands";
 export const CTA = "Try to steal a name";
@@ -15,7 +17,7 @@ const LINKS = [
   { href: "#proof", label: "Proof" },
   { href: "#how", label: "Steps" },
   { href: "#ensv2", label: "ENSv2" },
-  { href: "#governed", label: "Bloxchain" },
+  { href: "#governed", label: CLAIMS.M4.live ? "Bloxchain" : "Safety" },
 ];
 
 export function Nav() {

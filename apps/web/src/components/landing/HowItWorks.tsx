@@ -1,5 +1,5 @@
 import { Stamp } from "@/components/demo/ui";
-import { CLAIMS, publishLine } from "./claims";
+import { CLAIMS, publishLine, publishTitle, stepsHeading } from "./claims";
 
 type Step = {
   title: string;
@@ -46,14 +46,14 @@ const STEPS: Step[] = [
     ),
   },
   {
-    title: "Publish every case",
+    title: publishTitle(),
     body: publishLine(),
-    primitive: CLAIMS.N2.live ? CLAIMS.N2.exampleName : undefined,
+    primitive: CLAIMS.N2.live ? CLAIMS.N2.exampleName : CLAIMS.N2.fallbackPrimitive,
     panel: (
       <dl className="lp-frag">
-        <div><dt>lookup</dt><dd>alice.eth</dd></div>
+        <div><dt>lookup</dt><dd>rate.eth</dd></div>
         <div><dt>verdict</dt><dd>changed hands</dd></div>
-        <div><dt>since</dt><dd>version 1</dd></div>
+        <div><dt>in</dt><dd>tx 0x…</dd></div>
       </dl>
     ),
   },
@@ -64,7 +64,7 @@ export function HowItWorks() {
     <section className="section" id="how" aria-labelledby="how-h">
       <div className="wrap">
         <div className="section-head">
-          <h2 id="how-h">Pin. Check. Refuse. Publish.</h2>
+          <h2 id="how-h">{stepsHeading()}</h2>
         </div>
         <ol className="grid lp-steps">
           {STEPS.map((s, i) => (

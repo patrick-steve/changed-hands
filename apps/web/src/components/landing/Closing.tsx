@@ -1,3 +1,4 @@
+import { CLAIMS } from "./claims";
 import { Arrow, CTA, DEMO_HREF, GITHUB_HREF } from "./Nav";
 
 const COLS: { head: string; links: { href: string; label: string; external?: boolean }[] }[] = [
@@ -6,7 +7,7 @@ const COLS: { head: string; links: { href: string; label: string; external?: boo
     links: [
       { href: "#how", label: "How it works" },
       { href: "#ensv2", label: "Why ENSv2" },
-      { href: "#governed", label: "Governed account" },
+      { href: "#governed", label: CLAIMS.M4.live ? "Governed account" : "Can't be talked round" },
     ],
   },
   {
