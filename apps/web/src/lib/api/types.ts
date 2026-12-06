@@ -40,9 +40,9 @@ export interface Pin {
   /** Tx that wrote the pin as a text record under the user's ENS name. */
   recordTx?: Hex;
   /**
-   * True when the pin could not be written on-chain because the owner
-   * revoked the agent's pin-writing role. The guard still holds the pin
-   * in memory; `recordTx` is absent.
+   * True on a pin the agent tried and failed to write because the owner
+   * revoked its record permission. The guard then fails closed: it refuses
+   * the new payee and does not keep this pin. `recordTx` is absent.
    */
   recordWriteFailed?: boolean;
 }

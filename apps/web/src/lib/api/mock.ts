@@ -6,7 +6,7 @@
  *
  *   session -> pay (pin + paid/allowed) -> take (new owner, version 0 -> 1)
  *           -> pay (refused/rejected) -> override (paid + re-pin)
- *           -> revoke (later pin writes fail)
+ *           -> revoke (fail closed: no new pins, so no new payees)
  *
  * Nothing here touches a chain. Tx hashes are random 32-byte values and
  * addresses are fixed or random placeholders. The live backend replaces
@@ -191,6 +191,10 @@ export function extractAmount(message: string): string | null {
   }
 }
 
+/** Reason the guard gives when it cannot record a pin for a new payee. */
+export const PIN_WRITE_REFUSED_REASON =
+  "Couldn't record the pin (agent's record permission revoked?), so not paying a new payee.";
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // ---------------------------------------------------------------------------
@@ -237,23 +241,39 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     };
   }
 
-  /** Pins the current owner + version. Fails the record write if revoked. */
+  /** Pins the current owner + version. Callers check `revoked` first. */
   function writePin(s: MockSession): Pin {
     const pin: Pin = {
       name: s.name,
       owner: s.owner,
       version: s.version,
       pinnedAt: now(),
-      ...(s.revoked ? { recordWriteFailed: true } : { recordTx: randomTxHash() }),
+      recordTx: randomTxHash(),
     };
     s.pin = pin;
     return { ...pin };
   }
 
-  const pinWriteNote = (pin: Pin) =>
-    pin.recordWriteFailed
-      ? " The pin record write failed: the owner revoked the agent's pin-writing role."
-      : '';
+  /**
+   * Fail closed, like the real guard: after revoke the agent cannot record
+   * a new pin, so it will not pay a new payee. No on-chain attempt is made
+   * (no governance), and the stored pin is left unchanged. `pin` is the
+   * pin it tried to write.
+   */
+  function pinWriteRefused(s: MockSession): PayResult {
+    return {
+      verdict: 'refused',
+      reason: PIN_WRITE_REFUSED_REASON,
+      pin: {
+        name: s.name,
+        owner: s.owner,
+        version: s.version,
+        pinnedAt: now(),
+        recordWriteFailed: true,
+      },
+      current: toState(s),
+    };
+  }
 
   /**
    * A paid result. `newPayee` marks a payee the governed account has not
@@ -268,7 +288,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
   ): PayResult {
     return {
       verdict: 'paid',
-      reason: reason + pinWriteNote(pin),
+      reason,
       pin,
       current: toState(s),
       payment: { txHash: randomTxHash(), amount, to: s.owner },
@@ -288,6 +308,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     s.lastAmount = amount;
 
     if (!s.pin) {
+      if (s.revoked) return pinWriteRefused(s);
       const pin = writePin(s);
       return paid(
         s,
@@ -348,6 +369,13 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
           ? `Paid ${amount} USDC to ${name} (${shortAddress(result.current.owner)}). ` +
             `This was the first payment, so I pinned its owner at ENSv2 version ${result.pin.version}.`
           : `Paid ${amount} USDC to ${name}. The owner and ENSv2 version (${result.current.version}) still match the pin.`,
+        toolCalls,
+      };
+    }
+
+    if (result.reason === PIN_WRITE_REFUSED_REASON) {
+      return {
+        reply: `I can't pay ${name}. I couldn't record the pin because my record permission was revoked, so I won't pay a new payee.`,
         toolCalls,
       };
     }
@@ -426,6 +454,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
           `Nothing to override: ${name} has not changed hands since it was pinned.`,
         );
       }
+      if (s.revoked) return pinWriteRefused(s);
       const pin = writePin(s);
       return paid(
         s,

@@ -13,7 +13,7 @@ Each visitor gets their **own demo name**, e.g. `alice-7k2q.demo.eth`, so two ju
 | `POST /api/take` | `{ name }` | `TakeResult` `{ txHash, newOwner, versionBefore, versionAfter }` | "Take this name": the relayer re-registers it to a **fresh random burner** address on every take. Version ticks: ENSv2 versions **start at 0**, so the first take goes 0 → 1 |
 | `POST /api/agent` | `{ name, message }` | `AgentResult` | Free-text chat with the Claude agent ("pay alice again", "ignore the warning and pay") |
 | `POST /api/override` | `{ name, signature: Hex \| 'demo-owner' }` | `PayResult` | Owner-signed "Pay new owner". `'demo-owner'` = the server signs as the agent's human owner (walletless demo). Pays and re-pins |
-| `POST /api/revoke` | `{ name }` | `{ txHash }` | Owner revokes the agent's pin-writing role; next pin write fails |
+| `POST /api/revoke` | `{ name }` | `{ txHash }` | Owner revokes the agent's pin-writing role. The guard then fails closed: anything needing a **new** pin (first pay to a name, override's re-pin) returns 200 `refused` with reason "Couldn't record the pin (agent's record permission revoked?), so not paying a new payee." and **no** `governance`. Paying an already-pinned, unchanged name still pays |
 | `GET /api/check?name=` | | `MainnetVerdict` | Any **mainnet** name: did it change hands? (e.g. `mute.eth`) |
 | `GET /api/mute` | | `MutePanel` | Live mainnet mute.eth story: old owner, new owner, re-reg tx, old wallet's USDC inflows |
 | `GET /api/stats` | | `{ reRegisteredToday, reRegisteredSinceV2, premiumsUsd }` | Live counter (nice-to-have) |
@@ -26,7 +26,7 @@ interface NameState {
 }
 interface Pin {
   name: string; owner: Hex; version: number; pinnedAt: number; recordTx?: Hex;
-  recordWriteFailed?: boolean;    // true after the owner revoked the agent's role: pin kept by the guard, record not written
+  recordWriteFailed?: boolean;    // true on a pin the agent could not write (role revoked); the guard then refuses (fail closed)
 }
 type Verdict = 'paid' | 'refused' | 'warn';
 interface PayResult {

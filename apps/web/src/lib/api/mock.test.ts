@@ -5,6 +5,7 @@ import { DemoError } from './errors';
 import {
   MOCK_GOVERNED_ACCOUNT,
   MOCK_OWNER_A,
+  PIN_WRITE_REFUSED_REASON,
   createMockBackend,
   extractAmount,
   hasPayIntent,
@@ -130,17 +131,45 @@ describe('mock demo engine: the full story', () => {
     await expect(override()).rejects.toMatchObject({ status: 409 }); // pin still current
   });
 
-  it('revoke returns a tx hash and later pin writes fail', async () => {
+  it('after revoke, an already-pinned unchanged name still pays', async () => {
     await backend.pay({ name, amount: '5' });
     const revoke = await backend.revoke({ name });
     expect(revoke.txHash).toMatch(TX_HASH);
 
-    await backend.take({ name });
-    const result = await backend.override({ name, signature: '0xabcdef' });
+    const result = await backend.pay({ name, amount: '5' });
     expect(result.verdict).toBe('paid');
-    expect(result.pin.recordWriteFailed).toBe(true);
+    expect(result.governance?.status).toBe('allowed');
+  });
+
+  it('after revoke, a first pay fails closed: refused, no governance', async () => {
+    await backend.revoke({ name });
+    const result = await backend.pay({ name, amount: '5' });
+    expect(result.verdict).toBe('refused');
+    expect(result.reason).toBe(PIN_WRITE_REFUSED_REASON);
+    expect(result.governance).toBeUndefined();
+    expect(result.payment).toBeUndefined();
+    expect(result.pin).toMatchObject({ owner: MOCK_OWNER_A, recordWriteFailed: true });
     expect(result.pin.recordTx).toBeUndefined();
-    expect(result.reason).toMatch(/pin record write failed/);
+    expect((await backend.getState(name)).pin).toBeNull();
+
+    const agent = await backend.agent({ name, message: 'pay alice 5' });
+    expect(agent.toolCalls[0].result.verdict).toBe('refused');
+    expect(agent.reply).toMatch(/couldn't record the pin/i);
+  });
+
+  it('after revoke, override of a changed name is 200 refused (no re-pin)', async () => {
+    await backend.pay({ name, amount: '5' });
+    await backend.take({ name });
+    await backend.revoke({ name });
+
+    const result = await backend.override({ name, signature: '0xabcdef' });
+    expect(result.verdict).toBe('refused');
+    expect(result.reason).toBe(PIN_WRITE_REFUSED_REASON);
+    expect(result.governance).toBeUndefined();
+    expect(result.pin).toMatchObject({ version: 1, recordWriteFailed: true });
+    // The old pin is kept, so the name is still refused for changed hands.
+    expect((await backend.getState(name)).pin?.version).toBe(0);
+    expect((await backend.pay({ name, amount: '5' })).reason).toMatch(/changed hands/);
   });
 
   it('unknown names are a 404 DemoError', async () => {
