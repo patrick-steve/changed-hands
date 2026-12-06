@@ -37,6 +37,9 @@ export function Governed() {
         <div className="section-head lp-head-wide">
           <h2 id="governed-h">The agent never holds a blank cheque.</h2>
           <p>{m4.body}</p>
+          <p className="lp-role">
+            The agent&apos;s role can sign one call, <code className="lp-code">{m4.roleCall}</code>, and nothing else.
+          </p>
         </div>
         <div className="grid lp-split">
           <div className="span-6">

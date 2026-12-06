@@ -263,3 +263,4 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 /* ---------------------------------------------------------------- demo video slot */
 .lp-video { position: relative; aspect-ratio: 16 / 9; width: 100%; max-width: 1120px; margin-inline: auto; border-radius: var(--ch-r-lg); overflow: hidden; background: var(--ch-inv-bg, #0a0a0a); border: 1px solid var(--ch-line); }
 .lp-video iframe, .lp-video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.section-head .lp-role { margin-top: 8px; }
