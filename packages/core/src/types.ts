@@ -28,7 +28,7 @@ export interface Pin {
   pinnedAt: number;
 }
 
-export type RefuseCode = 'VERSION_CHANGED' | 'UNREGISTERED' | 'EXPIRED' | 'NO_ADDRESS';
+export type RefuseCode = 'VERSION_CHANGED' | 'UNREGISTERED' | 'EXPIRED' | 'NO_ADDRESS' | 'INVALID_NAME';
 
 export type Decision =
   /** First payment: pin then pay. */

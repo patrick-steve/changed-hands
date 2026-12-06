@@ -69,8 +69,16 @@ describe('Guard: first payment (pin)', () => {
     expect(await store.get(NAME)).not.toBeNull();
   });
 
-  it('rejects an empty name', async () => {
-    await expect(setup().guard.safePay('   ', '5')).rejects.toThrow('name is required');
+  it('refuses an empty or invalid name without reading or paying', async () => {
+    const { guard, reader, payer } = setup();
+    for (const bad of ['   ', 'al ice.demo.eth']) {
+      const r = await guard.safePay(bad, '5');
+      expect(r.verdict).toBe('refused');
+      expect(r.decision).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+      expect(r.attemptSkipped).toBe('attempt skipped: invalid name');
+    }
+    expect(reader.reads).toEqual([]);
+    expect(payer.calls).toEqual([]);
   });
 
   it('a pin-write failure (revoked role) still pays and reports the failure', async () => {
@@ -277,6 +285,46 @@ describe('Guard: other refusals', () => {
     const r = await guard.safePay(NAME, '5');
     expect(r.pinWrite).toBeUndefined();
     expect(store.writes).toHaveLength(1);
+  });
+});
+
+describe('Guard: ENSIP-15 names', () => {
+  it('a fullwidth look-alike of a pinned, re-registered name hits the same pin and is refused', async () => {
+    const { guard, reader, payer } = setup();
+    await guard.safePay(NAME, '5');
+    take(reader);
+    const r = await guard.safePay('ａlice.demo.eth', '5');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'VERSION_CHANGED' });
+    expect(r.pin?.owner).toBe(ALICE);
+    expect(reader.reads).toEqual([NAME, NAME]);
+    expect(payer.allowlisted(BOB)).toBe(false);
+  });
+
+  it('refuses when the reader returns a snapshot for a different name', async () => {
+    const payer = new FakePayer();
+    const guard = new Guard({
+      reader: { read: async () => snapshot({ name: 'bob.demo.eth', owner: BOB, resolvedAddress: BOB }) },
+      store: new InMemoryPinStore(),
+      payer,
+      clock: () => NOW,
+    });
+    const r = await guard.safePay(NAME, '5');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+    expect(r.reason).toBe('Asked for alice.demo.eth but the name reader returned "bob.demo.eth", so it cannot be checked');
+    expect(payer.calls).toEqual([]);
+  });
+
+  it('refuses when the store returns a pin for a different name', async () => {
+    const payer = new FakePayer({ allowlist: [ALICE] });
+    const guard = new Guard({
+      reader: new FakeNameReader([snapshot()]),
+      store: { get: async () => pinOf({ name: 'bob.demo.eth' }), put: async () => ({}) },
+      payer,
+      clock: () => NOW,
+    });
+    const r = await guard.safePay(NAME, '5');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+    expect(payer.calls).toEqual([]);
   });
 });
 

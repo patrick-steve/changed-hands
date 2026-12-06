@@ -1,12 +1,29 @@
 // The guard decision: a pure function of (pin, current snapshot, time).
 // No I/O, no clock, no randomness: same inputs, same decision.
+import { normalize } from 'viem/ens';
 import type { Decision, Hex, NameSnapshot, Pin } from './types';
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 
-/** Lowercase + trim. ENS names are compared normalised everywhere in the guard. */
+/**
+ * ENSIP-15 normalisation (via viem), after trimming surrounding whitespace.
+ * "ＡLICE.demo.eth" (fullwidth) and "Alice.demo.eth" both become "alice.demo.eth",
+ * exactly as a real resolver sees them, so they share one pin.
+ * Throws on a name ENSIP-15 rejects, or an empty name.
+ */
 export function normalizeName(name: string): string {
-  return name.trim().toLowerCase();
+  const normalized = normalize(name.trim());
+  if (!normalized) throw new Error('ENS name is empty');
+  return normalized;
+}
+
+/** normalizeName, or null when the name is not a valid ENS name. */
+export function tryNormalizeName(name: string): string | null {
+  try {
+    return normalizeName(name);
+  } catch {
+    return null;
+  }
 }
 
 /** Checksum-agnostic address equality. */
@@ -42,6 +59,7 @@ export function formatAgo(seconds: number): string {
  * Decide what to do with a payment to `now.name`, given the pin recorded on the
  * first payment (or null). Rules, in order (PRD section 5):
  *
+ * 0. snapshot or pin name not ENSIP-15 normalised, or they differ -> refuse INVALID_NAME
  * 1. unregistered          -> refuse UNREGISTERED
  * 2. expired               -> refuse EXPIRED
  * 3. no resolved address   -> refuse NO_ADDRESS
@@ -51,7 +69,21 @@ export function formatAgo(seconds: number): string {
  * 7. otherwise             -> pay (address rotation by the same owner is fine)
  */
 export function decide(pin: Pin | null, now: NameSnapshot, nowSec: number): Decision {
-  const name = normalizeName(now.name);
+  const name = tryNormalizeName(now.name);
+  if (name === null || name !== now.name) {
+    return {
+      kind: 'refuse',
+      code: 'INVALID_NAME',
+      reason: `"${now.name}" is not a normalised ENS name, so it cannot be checked`,
+    };
+  }
+  if (pin !== null && pin.name !== name) {
+    return {
+      kind: 'refuse',
+      code: 'INVALID_NAME',
+      reason: `The pin is for "${pin.name}", not ${name}, so it cannot be used to check this payment`,
+    };
+  }
 
   if (isUnset(now.owner)) {
     return {

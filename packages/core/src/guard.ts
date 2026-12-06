@@ -2,7 +2,7 @@
 // It reads the name, asks the pure decide() what to do, and drives the pin store
 // and the governed account accordingly. All I/O is injected; nothing here touches
 // the network directly.
-import { decide, normalizeName, sameAddress } from './decide';
+import { decide, sameAddress, tryNormalizeName } from './decide';
 import { OverrideRejectedError, verifyOverride } from './override';
 import type {
   Decision,
@@ -49,12 +49,32 @@ export class Guard {
   }
 
   async safePay(name: string, amount: string, opts: SafePayOptions = {}): Promise<SafePayResult> {
-    const key = normalizeName(name);
-    if (!key) throw new Error('safePay: name is required');
-
     const nowSec = this.clock();
+    const key = tryNormalizeName(name);
+    if (key === null) {
+      // Not a valid ENS name (ENSIP-15): nothing to read, nothing to pay.
+      const reason = `"${name.trim()}" is not a valid ENS name, so it cannot be checked`;
+      if (opts.overrideBy) throw new OverrideRejectedError(`Override refused: ${reason}`);
+      return {
+        verdict: 'refused',
+        decision: { kind: 'refuse', code: 'INVALID_NAME', reason },
+        reason,
+        pin: null,
+        current: { name: name.trim(), owner: null, resolvedAddress: null, version: 0n, expiresAt: 0, source: 'v2', readAt: nowSec },
+        attemptSkipped: 'attempt skipped: invalid name',
+      };
+    }
+
+    // The reader, the pin store and the override message all use the same ENSIP-15 key.
     const [current, pin] = await Promise.all([this.reader.read(key), this.store.get(key)]);
-    const decision = decide(pin, current, nowSec);
+    const decision: Decision =
+      current.name === key
+        ? decide(pin, current, nowSec)
+        : {
+            kind: 'refuse',
+            code: 'INVALID_NAME',
+            reason: `Asked for ${key} but the name reader returned "${current.name}", so it cannot be checked`,
+          };
     const base: Base = { decision, reason: decision.reason, pin, current };
     if (decision.kind === 'refuse' && decision.code === 'VERSION_CHANGED' && current.registrationTx) {
       base.reRegistrationTx = current.registrationTx;
@@ -172,6 +192,7 @@ export class Guard {
   ): Promise<SafePayResult> {
     const target = current.resolvedAddress;
     if (!this.attemptOnRefuse) return { ...base, verdict: 'refused', attemptSkipped: 'attempt skipped: attemptOnRefuse is off' };
+    if (decision.code === 'INVALID_NAME') return { ...base, verdict: 'refused', attemptSkipped: 'attempt skipped: invalid name' };
     if (!target) return { ...base, verdict: 'refused', attemptSkipped: 'attempt skipped: no resolved address' };
     // The allowlist is global, not per name. If the payee is already on it (the
     // pinned owner of this name, or of any other name, e.g. a dropcatcher who was

@@ -67,6 +67,25 @@ describe('Guard: owner-signed override', () => {
     expect((await s.guard.safePay(NAME, '5')).decision.kind).toBe('pay');
   });
 
+  it('a fullwidth spelling of the name verifies against the normalised message', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    const r = await s.guard.safePay('ａlice.demo.eth', '5', { overrideBy: { signature, signer: owner.address } });
+    expect(r.verdict).toBe('paid');
+    expect(overrideMessage('ａlice.demo.eth', BOB, 2n)).toBe(overrideMessage(NAME, BOB, 2n));
+  });
+
+  it('an override on an invalid name is refused without paying', async () => {
+    const s = setup();
+    const signature = await owner.signMessage({ message: 'anything' });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay('al ice.demo.eth', '5', { overrideBy: { signature, signer: owner.address } }),
+      /not a valid ENS name/,
+    );
+  });
+
   it('accepts the signer address in any case', async () => {
     const s = setup({ overrideSigner: owner.address.toLowerCase() as Hex });
     await pinThenTake(s);

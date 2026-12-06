@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, formatAgo, normalizeName, sameAddress, shortAddress } from '../src/decide';
+import { decide, formatAgo, normalizeName, sameAddress, shortAddress, tryNormalizeName } from '../src/decide';
 import type { Hex } from '../src/types';
 import { ALICE, ALICE_HOT, BOB, NOW, pinOf, snapshot } from './helpers';
 
@@ -126,9 +126,29 @@ describe('decide: normalisation', () => {
     expect(d.reason).toBe('alice.demo.eth has the same owner and version as pinned');
   });
 
-  it('normalises the name in reasons', () => {
+  it('refuses INVALID_NAME for a snapshot name that is not ENSIP-15 normalised', () => {
     const d = decide(pinOf(), snapshot({ name: '  Alice.Demo.ETH ', version: 2n }), NOW);
-    expect(d.reason).toBe('alice.demo.eth changed hands: re-registered (version 1 → 2)');
+    expect(d).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+    expect(d.reason).toBe('"  Alice.Demo.ETH " is not a normalised ENS name, so it cannot be checked');
+  });
+
+  it('refuses INVALID_NAME for a fullwidth look-alike snapshot name', () => {
+    expect(decide(null, snapshot({ name: 'ａlice.demo.eth' }), NOW)).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+  });
+
+  it('refuses INVALID_NAME for a name ENSIP-15 rejects', () => {
+    expect(decide(null, snapshot({ name: 'al ice.demo.eth' }), NOW)).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+  });
+
+  it('refuses INVALID_NAME when the pin belongs to another name', () => {
+    const d = decide(pinOf({ name: 'bob.demo.eth' }), snapshot(), NOW);
+    expect(d).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
+    expect(d.reason).toBe('The pin is for "bob.demo.eth", not alice.demo.eth, so it cannot be used to check this payment');
+  });
+
+  it('INVALID_NAME beats every other rule', () => {
+    const d = decide(pinOf(), snapshot({ name: 'ALICE.demo.eth', owner: null, expiresAt: NOW - 1 }), NOW);
+    expect(d).toMatchObject({ kind: 'refuse', code: 'INVALID_NAME' });
   });
 
   it('is pure: the same inputs give the same decision', () => {
@@ -153,6 +173,16 @@ describe('helpers', () => {
     expect(formatAgo(86400)).toBe('1 day ago');
     expect(formatAgo(3 * 86400 + 5)).toBe('3 days ago');
     expect(formatAgo(Number.NaN)).toBe('just now');
+  });
+
+  it('normalizeName is ENSIP-15 (fullwidth and case fold to the same name) and throws on invalid names', () => {
+    expect(normalizeName('ａlice.demo.eth')).toBe('alice.demo.eth');
+    expect(normalizeName('ＡLICE.Demo.ETH')).toBe('alice.demo.eth');
+    expect(() => normalizeName('al ice.eth')).toThrow();
+    expect(() => normalizeName('   ')).toThrow('empty');
+    expect(tryNormalizeName('al ice.eth')).toBeNull();
+    expect(tryNormalizeName('')).toBeNull();
+    expect(tryNormalizeName(' Alice.eth ')).toBe('alice.eth');
   });
 
   it('normalizeName, sameAddress, shortAddress', () => {
