@@ -1,6 +1,6 @@
-import { decodeEventLog, formatEther, formatUnits, getAddress, parseAbi, toEventSelector, zeroAddress } from 'viem';
+import { decodeEventLog, formatEther, formatUnits, getAddress, hexToBigInt, labelhash, parseAbi, toEventSelector, zeroAddress } from 'viem';
 import { normalize } from 'viem/ens';
-import { getBensDomain, getEthUsd, getTokenMint, type Mint } from './blockscout';
+import { getBensDomain, getEthUsd, getTokenMint, getV1TokenHolder, type Mint } from './blockscout';
 import { guarded } from './boundary';
 import { cached } from './cache';
 import { getReceiptClients, getRegistryState, getV1Expiry, getV1Owner, STATUS } from './chain';
@@ -89,8 +89,15 @@ async function registrationOf(tokenId: bigint): Promise<Registration | null> {
   return { mint, owner: getAddress(d.args.owner) as Hex, paymentToken: d.args.paymentToken as Hex, premium: d.args.premium };
 }
 
-/** Owner of an expired/migrated ENSv1 name: live registry first, then BENS history. */
+/**
+ * Holder of an expired/migrated ENSv1 name: the last holder of its v1 token
+ * first, then the live registry owner, then BENS history. The registry owner
+ * alone is not enough: it can be the contract that registered the name years
+ * ago (mute.eth and rate.eth both still show their 2021 registrant there).
+ */
 async function previousV1Owner(label: string): Promise<Hex | null> {
+  const holder = realOwner(await getV1TokenHolder(hexToBigInt(labelhash(label))));
+  if (holder) return holder;
   const live = realOwner(await getV1Owner(label));
   if (live) return live;
   const bens = await getBensDomain(`${label}.eth`);

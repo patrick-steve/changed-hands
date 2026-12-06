@@ -29,13 +29,13 @@ describe('parseEthName', () => {
 });
 
 describe('getVerdict (recorded mainnet responses)', () => {
-  it('mute.eth: re-registered by a new owner, previous owner recovered from ENSv1', async () => {
+  it('mute.eth: re-registered by a new owner, previous owner = last holder of the ENSv1 token', async () => {
     const { misses } = stubFetchWithFixtures();
     const v = await getVerdict(recorded.names.muteStory);
     expect(v).toEqual(caseOf('muteStory').ok);
     expect(v).toMatchObject({
       changedHands: true,
-      previousOwner: '0x86A41524CB61edd8B115A72Ad9735F8068996688',
+      previousOwner: '0x0C8bdC6A21A2b98F4f7C6958BE1b128Df1aa3c5B', // not the stale v1 registry owner 0x86A4…6688
       newOwner: '0x37B60408501068E81248084534eb640fA742B86f',
       reRegisteredTx: '0x3dfc78d71f23719ed69d69bc05165d89de90effb6987fc9eab9dcef7a37e115c',
       premiumEth: '0',

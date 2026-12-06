@@ -1,4 +1,4 @@
-import { BENS_BASE, BLOCKSCOUT_BASE, ETH_REGISTRY_V2 } from './constants';
+import { BASE_REGISTRAR_V1, BENS_BASE, BLOCKSCOUT_BASE, ETH_REGISTRY_V2 } from './constants';
 import { getJson } from './http';
 import type { Hex } from './types';
 
@@ -86,6 +86,17 @@ export async function getTokenMint(tokenId: bigint): Promise<Mint | null> {
     at: Math.floor(Date.parse(oldest.timestamp) / 1000),
     to: oldest.to.hash,
   };
+}
+
+/**
+ * Last holder of a .eth name's ENSv1 token (BaseRegistrar ERC-721): the `to`
+ * of its newest transfer. This is who held the name when it lapsed. The v1
+ * registry's `owner` can be a stale controller left over from registration.
+ */
+export async function getV1TokenHolder(tokenId: bigint): Promise<Hex | null> {
+  const res: TokenTransfersPage = await getJson(bs(`/api/v2/tokens/${BASE_REGISTRAR_V1}/instances/${tokenId}/transfers`));
+  const newest = res.items[0];
+  return newest && !/^0x0{40}$/.test(newest.to.hash) ? newest.to.hash : null;
 }
 
 /** Current coin price in USD from Blockscout stats (null if unavailable). */
