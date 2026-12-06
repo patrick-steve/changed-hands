@@ -1,0 +1,18 @@
+import { describe, expect, it } from 'vitest';
+import { getMutePanel, getVerdict } from '../src/index';
+
+// Real RPC + Blockscout. Run with:  LIVE=1 pnpm --filter @changed-hands/mainnet test
+describe.skipIf(!process.env.LIVE)('live mainnet smoke', () => {
+  it('mute.eth changed hands', async () => {
+    const v = await getVerdict('mute.eth');
+    console.log('LIVE verdict', JSON.stringify(v, null, 2));
+    expect(v.changedHands).toBe(true);
+  }, 60_000);
+
+  it('mute panel includes the old wallet\'s October USDC inflows', async () => {
+    const p = await getMutePanel();
+    console.log('LIVE panel', JSON.stringify(p, null, 2));
+    expect(p.changedHands).toBe(true);
+    expect(p.inflows.length).toBeGreaterThan(0);
+  }, 60_000);
+});
