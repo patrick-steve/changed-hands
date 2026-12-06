@@ -45,6 +45,7 @@ export function WhyEnsv2() {
             <p className="lp-ensv2__note">
               Resolving to the same address isn&apos;t proof. After a takeover a name can keep pointing at the old
               address until the new owner changes it. Soter checks who owns the name, not just where it points.
+              {CLAIMS.M3.live && ` ${CLAIMS.M3.parentCheck}`}
             </p>
             {CLAIMS.M3.live && (
               <p className="lp-ensv2__note">
