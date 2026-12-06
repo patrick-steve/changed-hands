@@ -17,7 +17,7 @@ export function UseIt() {
         </div>
         <ul className="grid lp-use">
           {i.page.live && (
-            <li className="card lp-use__card">
+            <li className="card span-3 lp-use__card">
               <h3>{u.page.title}</h3>
               <p>{u.page.body}</p>
               <a className="link lp-use__mono" href={i.page.example}>
@@ -26,7 +26,7 @@ export function UseIt() {
             </li>
           )}
           {i.api.live && (
-            <li className="card lp-use__card">
+            <li className="card span-3 lp-use__card">
               <h3>{u.api.title}</h3>
               <p>{u.api.body}</p>
               <pre className="lp-use__code">
@@ -35,7 +35,7 @@ export function UseIt() {
             </li>
           )}
           {i.mcp.live && (
-            <li className="card lp-use__card">
+            <li className="card span-3 lp-use__card">
               <h3>{u.mcp.title}</h3>
               <p>{u.mcp.body}</p>
               <pre className="lp-use__code">
@@ -49,7 +49,7 @@ export function UseIt() {
             </li>
           )}
           {i.sdk.live && (
-            <li className="card lp-use__card">
+            <li className="card span-3 lp-use__card">
               <h3>{u.sdk.title}</h3>
               <p>{u.sdk.body}</p>
               <pre className="lp-use__code">
