@@ -1,0 +1,47 @@
+// Every landing sentence that depends on an unfinished feature, keyed by build-plan ID
+// (product-docs/08-build-plan.md). The Salesman session (-77) trims this at 21:00: set a key's
+// `live` to false and every section that reads it falls back or drops the line.
+// Nothing on-chain is hard-coded here: tx hashes stay undefined until -a9 supplies real ones.
+
+import type { Hex } from "@/components/demo/types";
+
+export const CLAIMS = {
+  /** M3: pins written as ENS records through Enhanced Access Control, revocable. */
+  M3: {
+    live: true,
+    /** Pass 2 §5: one text record, written through a delegated role scoped to that key. */
+    pinsRecord: "changedhands.pins",
+    delegationBefore: "Your agent keeps its pins in one text record, ",
+    delegationAfter:
+      ", in your own ENS name. The role you delegate can write that one key and nothing else. Revoke it in one transaction and the agent can't pay anyone new.",
+  },
+
+  /** M4: the agent pays from a Bloxchain governed account; allowed vs rejected on-chain. */
+  M4: {
+    live: true,
+    refusePrimitive: "Bloxchain governed account",
+    body: "Your agent pays from a Bloxchain governed account that can pay through one rule only: the payee must be pinned. You approve a new payee once. After that, your agent pays them on its own. If the name changes hands, the contract rejects the payment on-chain, and only you can approve the new owner.",
+    receipts: {
+      allowed: { detail: "COMPLETED", txHash: undefined as Hex | undefined },
+      rejected: { detail: "reverted: NotPinned(0xB0b0…0B0b)", txHash: undefined as Hex | undefined },
+    },
+  },
+
+  /** N2: verdict names. Sepolia parent by default (-77, pass 1.2); mainnet string kept, not rendered. */
+  N2: {
+    live: true,
+    target: "sepolia" as "sepolia" | "mainnet",
+    publish: {
+      sepolia: "Every mainnet re-registration becomes a public ENS record you can look up.",
+      mainnet: "Every mainnet re-registration becomes a public ENS name any wallet can look up.",
+    },
+    /** Shown under Publish only once -a9 confirms the parent name. */
+    exampleName: undefined as string | undefined,
+    fallback: "Our watcher reads every re-registration on mainnet.",
+  },
+} as const;
+
+export function publishLine(): string {
+  const n2 = CLAIMS.N2;
+  return n2.live ? n2.publish[n2.target] : n2.fallback;
+}
