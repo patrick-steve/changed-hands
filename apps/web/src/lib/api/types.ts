@@ -51,7 +51,7 @@ export type Verdict = 'paid' | 'refused' | 'warn';
 
 export interface PayResult {
   verdict: Verdict;
-  /** Human sentence, e.g. "alice-7k2q.demo.eth changed hands 2 minutes ago". */
+  /** Human sentence, e.g. "alice-7k2q.soter-demo.eth changed hands 2 minutes ago". */
   reason: string;
   pin: Pin;
   current: NameState;

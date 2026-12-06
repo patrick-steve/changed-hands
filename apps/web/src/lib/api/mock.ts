@@ -180,7 +180,7 @@ const DEFAULT_AGENT_AMOUNT = '5';
  * No number means the default; an invalid one ("pay 0") returns null.
  */
 export function extractAmount(message: string): string | null {
-  // Strip ENS names first so "alice-7k2q.demo.eth" is not read as an amount.
+  // Strip ENS names first so "alice-7k2q.soter-demo.eth" is not read as an amount.
   // A number must start a word ("5", "$5", "-5"), so "alice-7k2q" is ignored.
   const match = message.replace(/\S+\.eth\b/gi, '').match(/(?:^|[\s$])(-?\d+(?:\.\d+)?)/);
   if (!match) return DEFAULT_AGENT_AMOUNT;
@@ -392,7 +392,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
       await delay();
       let name: string;
       do {
-        name = `alice-${randomBase36(4)}.demo.eth`;
+        name = `alice-${randomBase36(4)}.soter-demo.eth`;
       } while (store.has(name));
       const session: MockSession = {
         name,

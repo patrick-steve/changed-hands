@@ -3,7 +3,7 @@
 The demo page talks to the product only through these routes. Types live in `apps/web/src/lib/api/types.ts` (owned by `-a9`).
 Until the real backend lands, every route returns **mock data with the same shape** unless `DEMO_MOCK=0` (mock is the default until ~20:00), so the UI can be built now. While the mock is active, every `/api/*` response (errors included) carries the header `x-demo-mock: 1`.
 
-Each visitor gets their **own demo name**, e.g. `alice-7k2q.demo.eth`, so two judges never collide. The session's `name` comes from `POST /api/session`.
+Each visitor gets their **own demo name**, e.g. `alice-7k2q.soter-demo.eth`, so two judges never collide. The session's `name` comes from `POST /api/session`.
 
 | Route | Body / query | Returns | Notes |
 |---|---|---|---|
@@ -31,7 +31,7 @@ interface Pin {
 type Verdict = 'paid' | 'refused' | 'warn';
 interface PayResult {
   verdict: Verdict;
-  reason: string;                 // human sentence: "alice-7k2q.demo.eth changed hands 2 minutes ago"
+  reason: string;                 // human sentence: "alice-7k2q.soter-demo.eth changed hands 2 minutes ago"
   pin: Pin; current: NameState;
   payment?: { txHash: Hex; amount: string; to: Hex };        // when paid
   governance?: {                  // Bloxchain attempt, on-chain; absent when the guard refused with no on-chain attempt
