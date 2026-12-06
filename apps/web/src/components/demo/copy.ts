@@ -5,14 +5,12 @@
 
 export const CLAIMS = {
   /**
-   * SEPOLIA: the demo's payments and takeovers are real Sepolia transactions. OFF ("") while the API
-   * serves mock data / the wallet is unfunded; -77 flips it in the 21:00 cut list.
+   * SEPOLIA: the demo's payments and takeovers are real Sepolia transactions. ON once a9 confirmed
+   * real Sepolia transactions on a funded wallet.
    */
   SEPOLIA: {
-    subTail: "",
-    // when on: "Every payment and takeover is a real Sepolia transaction."
-    header: "",
-    // when on: "Sepolia · no wallet needed"
+    subTail: "Every payment and takeover is a real Sepolia transaction.",
+    header: "Sepolia · no wallet needed",
   },
   /** M3: pins written as ENS records (key soter.pins) through a delegated role; owner can revoke it. ON since #35. */
   M3: {
