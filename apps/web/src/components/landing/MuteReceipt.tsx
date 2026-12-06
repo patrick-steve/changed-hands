@@ -36,7 +36,7 @@ export function MuteReceipt({ mock }: { mock: boolean }) {
   }, [fetchIt]);
 
   return (
-    <div className="lp-receipt" aria-live="polite" aria-busy={load.s === "loading"}>
+    <div className="ui ui-receipt lp-receipt" aria-live="polite" aria-busy={load.s === "loading"}>
       <div className="lp-receipt__head">
         <span className="mono lp-receipt__name">mute.eth</span>
         <span className="lp-receipt__src">Ethereum mainnet, read live</span>

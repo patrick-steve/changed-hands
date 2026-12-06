@@ -13,7 +13,7 @@ export const CLAIMS = {
     pinsRecord: "changedhands.pins",
     delegationBefore: "Your agent keeps its pins in one text record, ",
     delegationAfter:
-      ", in your own ENS name. The role you delegate can write that one key and nothing else. One transaction revokes it.",
+      ", in your own ENS name. The role you delegate can write that one key and nothing else. Revoke it in one transaction and the agent can't pay anyone new.",
   },
 
   /** M4: the agent pays from a Bloxchain governed account; allowed vs rejected on-chain. */

@@ -27,7 +27,7 @@ export function Governed() {
         <div className="grid lp-split">
           {m4.live && (
             <div className="span-6">
-              <div className="lp-ledger">
+              <div className="ui ui-ledger lp-ledger">
                 <div className="lp-ledger__head">
                   <span>Governed account</span>
                   <span className="mono muted">Bloxchain · Sepolia</span>
@@ -51,7 +51,11 @@ export function Governed() {
                         <span className="muted"> · {r.to}</span>
                       </span>
                       <span className="mono lp-ledger__detail">{r.detail}</span>
-                      {r.txHash && <ChainLink value={r.txHash} explorer={SEPOLIA} label="tx" />}
+                      {r.txHash ? (
+                        <ChainLink value={r.txHash} explorer={SEPOLIA} label="tx" />
+                      ) : (
+                        <span className="lp-example">Example</span>
+                      )}
                     </li>
                   ))}
                 </ul>

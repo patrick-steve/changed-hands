@@ -158,3 +158,54 @@
 /* the ticket's numerals in the display face: the mono zero's dot fights the strike */
 .lp-ticket__nums { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
 .lp-ticket__old { text-decoration-thickness: 6px; }
+
+/* ---------------------------------------------------------------- gate round 1 */
+/* the ticket numerals as one svg picture */
+svg.lp-ticket__nums { display: block; width: 100%; max-width: 440px; height: auto; margin-inline: auto; overflow: visible; }
+svg.lp-ticket__nums text { font-family: var(--font-display); }
+svg.lp-ticket__nums .lp-ticket__old { font-size: 168px; fill: var(--ch-muted); text-decoration: none; }
+svg.lp-ticket__nums .lp-ticket__strike { stroke: var(--ch-muted); stroke-width: 6; }
+svg.lp-ticket__nums .lp-ticket__arrow { font-size: 48px; fill: var(--ch-muted); }
+svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: var(--ch-refuse); letter-spacing: -0.04em; }
+
+/* the hero exchange sits straight on the lit frame: frame > piece > card, two boxes deep */
+.lp-win { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+.lp-hero-chat { padding: 0; }
+.lp-hero-chat__card .ch-refusal { box-shadow: 0 1px 2px rgb(10 10 10 / .06), 0 18px 40px -18px rgb(10 10 10 / .28); }
+.lp-hero-chat .lp-tool { color: var(--ground-ink); }
+.lp-hero-chat .lp-tool .muted { color: var(--ground-ink); opacity: .8; }
+
+/* body text in the ink (7:1); grey only for labels */
+.hero--centred .hero__lead { color: var(--ink); }
+.lp-footnote, .lp-ensv2__foot { color: var(--ink); }
+.lp-frag dt { color: color-mix(in oklab, var(--ground-ink, var(--ink)) 82%, transparent); }
+.lp-frag dd { color: var(--ground-ink, var(--ink)); }
+
+/* one heading size per level: the no-talk h3 matches the card titles */
+.lp-notalk h3 { font-family: var(--font-text); font-size: 18px; line-height: 26px; font-weight: 500; letter-spacing: -0.012em; }
+
+/* the receipt holds its height while it reads, so the gap to the next section stays even */
+.lp-receipt { min-height: 440px; }
+
+/* phone: the step panels stay, small */
+@media (max-width: 639px) { .lp-step__panel { display: flex; } .lp-step { --p-h: 112px; } .lp-step__panel { padding: 14px; } }
+/* gate round 2: the agent's ask sits on its own panel inside the frame (one box), beside the card */
+.lp-hero-chat__ask { background: var(--ch-paper); border-radius: var(--ch-r-lg); padding: 14px; border: 1px solid var(--ch-line); }
+.lp-hero-chat .lp-tool { color: var(--ch-ink); }
+.lp-hero-chat .lp-tool .muted { color: var(--ch-muted); opacity: 1; }
+@media (max-width: 639px) {
+  #proof { --hm: 2; }
+  .lp-step { --p-h: 88px; }
+  .lp-step__panel { margin-top: 12px; padding: 12px; }
+  .lp-step .lp-frag { gap: 4px; }
+  .lp-step .lp-frag__big { font-size: 22px; }
+}
+/* the panel sets its own --p-h (cards.css), so the step heights go on the panel itself */
+.lp-step .lp-step__panel { --p-h: 236px; }
+@media (max-width: 1279px) and (min-width: 1024px) { .lp-step .lp-step__panel { --p-h: 180px; } }
+@media (max-width: 1023px) { .lp-step .lp-step__panel { --p-h: 150px; } }
+@media (max-width: 639px) { .lp-step .lp-step__panel { --p-h: 96px; } .lp-frag dt { color: var(--ground-ink, var(--ink)); } }
+/* ENSv2 fits its screen at 1440: a touch less air in the table */
+.lp-table th, .lp-table td { padding: 12px; }
+/* receipt rows without a real Sepolia hash are marked as examples (STEERING: mock data must look mock) */
+.lp-example { font-size: 13px; font-weight: 500; color: var(--ch-warn); background: var(--ch-warn-tint); border: 1px solid var(--ch-warn); border-radius: var(--ch-r-sm); padding: 1px 6px; }

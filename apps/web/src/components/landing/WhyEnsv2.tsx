@@ -68,11 +68,13 @@ export function WhyEnsv2() {
                 <span className="mono">alice.eth</span>
                 <span>ENSv2 version</span>
               </div>
-              <div className="lp-ticket__nums" aria-hidden="true">
-                <span className="lp-ticket__old">0</span>
-                <span className="lp-ticket__arrow">→</span>
-                <span className="lp-ticket__new">1</span>
-              </div>
+              {/* drawn as one picture: the numerals are the signature, not a heading */}
+              <svg className="lp-ticket__nums" viewBox="0 0 440 200" aria-hidden="true">
+                <text className="lp-ticket__old" x="96" y="168" textAnchor="middle">0</text>
+                <line className="lp-ticket__strike" x1="40" y1="104" x2="152" y2="104" />
+                <text className="lp-ticket__arrow" x="212" y="122" textAnchor="middle">→</text>
+                <text className="lp-ticket__new" x="336" y="176" textAnchor="middle">1</text>
+              </svg>
               <div className="lp-ticket__foot" aria-hidden="true">
                 <span>re-registered</span>
                 <span className="mono">new owner, new version</span>
