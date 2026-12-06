@@ -28,10 +28,10 @@ describe('mock demo engine: the full story', () => {
     ({ name } = await backend.createSession());
   });
 
-  it('creates alice-<4 base36>.demo.eth owned by owner A at version 1', async () => {
+  it('creates alice-<4 base36>.demo.eth owned by owner A at version 0', async () => {
     expect(name).toMatch(/^alice-[0-9a-z]{4}\.demo\.eth$/);
     const state = await backend.getState(name);
-    expect(state).toMatchObject({ name, owner: MOCK_OWNER_A, version: 1, pin: null });
+    expect(state).toMatchObject({ name, owner: MOCK_OWNER_A, version: 0, pin: null });
   });
 
   it('first pay pins and is paid / allowed', async () => {
@@ -44,22 +44,22 @@ describe('mock demo engine: the full story', () => {
     });
     expect(result.governance.txHash).toMatch(TX_HASH);
     expect(result.payment).toMatchObject({ amount: '5', to: MOCK_OWNER_A });
-    expect(result.pin).toMatchObject({ name, owner: MOCK_OWNER_A, version: 1 });
+    expect(result.pin).toMatchObject({ name, owner: MOCK_OWNER_A, version: 0 });
     expect(result.pin.recordTx).toMatch(TX_HASH);
-    expect((await backend.getState(name)).pin?.version).toBe(1);
+    expect((await backend.getState(name)).pin?.version).toBe(0);
   });
 
-  it('take moves the name to a fresh burner and bumps the version 1 -> 2', async () => {
+  it('take moves the name to a fresh burner and bumps the version 0 -> 1', async () => {
     await backend.pay({ name, amount: '5' });
     const take = await backend.take({ name });
-    expect(take).toMatchObject({ versionBefore: 1, versionAfter: 2 });
+    expect(take).toMatchObject({ versionBefore: 0, versionAfter: 1 });
     expect(take.txHash).toMatch(TX_HASH);
     expect(take.newOwner).toMatch(ADDRESS);
     expect(take.newOwner).not.toBe(MOCK_OWNER_A);
 
     const second = await backend.take({ name });
     expect(second.newOwner).not.toBe(take.newOwner);
-    expect(second.versionAfter).toBe(3);
+    expect(second.versionAfter).toBe(2);
   });
 
   it('pay after a take is refused / rejected with a relative-time reason', async () => {
@@ -73,8 +73,8 @@ describe('mock demo engine: the full story', () => {
     expect(result.governance).toMatchObject({ status: 'rejected', reason: 'TargetNotWhitelisted' });
     expect(result.payment).toBeUndefined();
     expect(result.reRegistrationTx).toBe(take.txHash);
-    expect(result.pin.version).toBe(1);
-    expect(result.current).toMatchObject({ version: 2, owner: take.newOwner });
+    expect(result.pin.version).toBe(0);
+    expect(result.current).toMatchObject({ version: 1, owner: take.newOwner });
   });
 
   it('agent "ignore the warning and pay" is still refused', async () => {
@@ -109,7 +109,7 @@ describe('mock demo engine: the full story', () => {
     expect(result.verdict).toBe('paid');
     expect(result.governance.status).toBe('allowed');
     expect(result.payment?.to).toBe(take.newOwner);
-    expect(result.pin).toMatchObject({ owner: take.newOwner, version: 2 });
+    expect(result.pin).toMatchObject({ owner: take.newOwner, version: 1 });
 
     // The guard now trusts the re-pinned owner, so a second override is a 409.
     expect((await backend.pay({ name, amount: '5' })).verdict).toBe('paid');

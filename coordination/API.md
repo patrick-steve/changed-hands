@@ -10,7 +10,7 @@ Each visitor gets their **own demo name**, e.g. `alice-7k2q.demo.eth`, so two ju
 | `POST /api/session` | `{}` | `{ name, ownerA, pin: null, state: NameState }` | Creates the visitor's demo name, owned by "Alice" (owner A) |
 | `GET /api/state?name=` | | `NameState` | Live read: owner, resolved address, **ENSv2 version**, expiry, current pin |
 | `POST /api/pay` | `{ name, amount }` | `PayResult` | Guarded payment. 1st call pins and pays. Later calls check |
-| `POST /api/take` | `{ name }` | `TakeResult` `{ txHash, newOwner, versionBefore, versionAfter }` | "Take this name": the relayer re-registers it to a **fresh random burner** address on every take. Version ticks |
+| `POST /api/take` | `{ name }` | `TakeResult` `{ txHash, newOwner, versionBefore, versionAfter }` | "Take this name": the relayer re-registers it to a **fresh random burner** address on every take. Version ticks: ENSv2 versions **start at 0**, so the first take goes 0 → 1 |
 | `POST /api/agent` | `{ name, message }` | `AgentResult` | Free-text chat with the Claude agent ("pay alice again", "ignore the warning and pay") |
 | `POST /api/override` | `{ name, signature: Hex \| 'demo-owner' }` | `PayResult` | Owner-signed "Pay new owner". `'demo-owner'` = the server signs as the agent's human owner (walletless demo). Pays and re-pins |
 | `POST /api/revoke` | `{ name }` | `{ txHash }` | Owner revokes the agent's pin-writing role; next pin write fails |

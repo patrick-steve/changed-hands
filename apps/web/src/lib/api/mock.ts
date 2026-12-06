@@ -4,7 +4,7 @@
  * Simulates the whole Changed Hands story in memory, one record per demo
  * name, so the demo UI can be built before the Sepolia backend exists:
  *
- *   session -> pay (pin + paid/allowed) -> take (new owner, version 1 -> 2)
+ *   session -> pay (pin + paid/allowed) -> take (new owner, version 0 -> 1)
  *           -> pay (refused/rejected) -> override (paid + re-pin)
  *           -> revoke (later pin writes fail)
  *
@@ -358,7 +358,8 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
         name,
         ownerA: MOCK_OWNER_A,
         owner: MOCK_OWNER_A,
-        version: 1,
+        // ENSv2's EAC version counter starts at 0 on first registration.
+        version: 0,
         expiresAt: now() + DEMO_EXPIRY_MS,
         pin: null,
         revoked: false,

@@ -20,7 +20,10 @@ export interface NameState {
   name: string;
   owner: Hex;
   resolvedAddress: Hex;
-  /** ENSv2 EAC version. Ticks only on unregister / re-register. */
+  /**
+   * ENSv2 EAC version. Starts at 0 on first registration and ticks only
+   * on unregister / re-register (the first take goes 0 -> 1).
+   */
   version: number;
   expiresAt: number;
   pin: Pin | null;
