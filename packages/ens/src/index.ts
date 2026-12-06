@@ -1,5 +1,4 @@
 // @changed-hands/ens: ENSv2 reads and writes via viem.
-export type * from './core-types';
 export { MAINNET, SEPOLIA, UNIVERSAL_RESOLVER, addressesFor } from './addresses';
 export type { EnsV2Addresses } from './addresses';
 export {

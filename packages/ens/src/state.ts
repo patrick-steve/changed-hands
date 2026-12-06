@@ -10,7 +10,7 @@
 //   (eacVersionId + 1), so status decides: anything not REGISTERED has no owner.
 import { keccak256, stringToBytes, zeroAddress } from 'viem';
 import { normalize } from 'viem/ens';
-import type { Hex, NameSnapshot } from './core-types';
+import type { Hex, NameSnapshot } from '@changed-hands/core';
 
 export const RegistryStatus = {
   AVAILABLE: 0,

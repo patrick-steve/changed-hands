@@ -94,6 +94,9 @@ importers:
 
   packages/ens:
     dependencies:
+      '@changed-hands/core':
+        specifier: workspace:*
+        version: link:../core
       viem:
         specifier: 2.58.10
         version: 2.58.10(typescript@5.9.3)(zod@3.25.76)

@@ -15,6 +15,7 @@
     "test:fork": "vitest run --config vitest.fork.config.ts"
   },
   "dependencies": {
+    "@changed-hands/core": "workspace:*",
     "viem": "2.58.10"
   },
   "devDependencies": {

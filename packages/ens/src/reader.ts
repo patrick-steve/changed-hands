@@ -12,7 +12,7 @@ import {
 import { namehash, packetToBytes } from 'viem/ens';
 import { addrResolverAbi, registryReadAbi, universalResolverAbi } from './abis';
 import { addressesFor, type EnsV2Addresses } from './addresses';
-import type { Hex, NameReader, NameSnapshot } from './core-types';
+import type { Hex, NameReader, NameSnapshot } from '@changed-hands/core';
 import { labelId, snapshotFromState, splitEthName, type RegistryState } from './state';
 
 /** The viem surface the reader needs; any PublicClient satisfies it. */

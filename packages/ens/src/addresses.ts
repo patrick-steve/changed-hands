@@ -1,7 +1,7 @@
 // ENSv2 contract addresses. Sepolia values were verified on Blockscout during
 // the hour-0 spike (coordination/private/spike.md, section A); PRD section 8 is
 // binding where it differs from older docs.
-import type { Hex } from './core-types';
+import type { Hex } from '@changed-hands/core';
 
 export interface EnsV2Addresses {
   chainId: number;
