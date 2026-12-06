@@ -1,7 +1,7 @@
 import { CLAIMS } from "./claims";
 
 export const DEMO_HREF = "/demo";
-export const GITHUB_HREF = "https://github.com/patrick-steve/changed-hands";
+export const GITHUB_HREF = "https://github.com/patrick-steve/soter";
 export const CTA = "Try to steal a name";
 
 export function Arrow() {
@@ -28,7 +28,7 @@ export function Nav() {
           Skip to content
         </a>
         <a className="nav__logo" href="#top">
-          Changed Hands
+          Soter
         </a>
         <nav className="nav__links" aria-label="Main">
           {LINKS.map((l) => (

@@ -16,9 +16,9 @@ import { ActionBar } from "@/components/landing/Nav";
 import "@/components/landing/landing.css";
 
 export const metadata: Metadata = {
-  title: "Changed Hands: a payment guard for AI agents that pay ENS names",
+  title: "Soter: a payment guard for AI agents that pay ENS names",
   description:
-    "About 75 expired ENS names are re-registered by someone new every day. Changed Hands makes sure your AI agent never pays the new owner by accident.",
+    "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
   other: { "page-type": "software", "site-kind": "software" },
 };
 

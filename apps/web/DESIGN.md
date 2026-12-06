@@ -1,4 +1,4 @@
-# Changed Hands: design system
+# Soter: design system
 
 Tokens live in `src/app/globals.css` (owned by the landing session). Use the Tailwind utilities or the `--ch-*` variables; never hard-code a hex.
 

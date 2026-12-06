@@ -44,7 +44,7 @@ export function Closing() {
           <div className="grid">
             <div className="span-4 stack-4">
               <a className="nav__logo" href="#top">
-                Changed Hands
+                Soter
               </a>
               <p className="footer__lede">
                 A payment guard for AI agents that pay ENS names. Built at ETHGlobal Agentic Markets for the ENS and
@@ -68,7 +68,7 @@ export function Closing() {
             ))}
           </div>
           <div className="footer__legal">
-            <span>© 2026 Changed Hands</span>
+            <span>© 2026 Soter</span>
             <span className="muted">ETHGlobal Agentic Markets, December 2026</span>
           </div>
         </div>

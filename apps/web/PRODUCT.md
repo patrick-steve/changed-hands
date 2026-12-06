@@ -1,4 +1,4 @@
-# Changed Hands: product context
+# Soter: product context
 
 Sources: `README.md`, `product-docs/01-one-pager.md`, `product-docs/02-problem-and-proof.md`, the internal positioning doc. Numbers on any surface must match `product-docs/02-problem-and-proof.md` exactly; nothing is invented.
 
@@ -24,7 +24,7 @@ Exact, sure, evidential. A ledger, not a siren. It reads like an incident report
 ## Tone rules
 - Lead with the proof (`mute.eth`, 5 Dec 2026, $3,441 in USDC), mechanism after.
 - "Refuses and asks you": the human stays in control.
-- ENS looks **better** for this, never "broken". ENSv2 made this checkable; Changed Hands is the first to read the signal.
+- ENS looks **better** for this, never "broken". ENSv2 made this checkable; Soter is the first to read the signal.
 - Words: pin, check, refuse, publish, changed hands, version, the new owner, same as last month, dropcatcher.
 - Never "$4,700 per payment" or "$12.4M"; use ~$1.9K per payment and $4.7K per dropcatcher.
 
