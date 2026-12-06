@@ -4,8 +4,7 @@
 // - every request has a 12 s timeout;
 // - GETs retry twice with backoff (public RPCs flake);
 // - POSTs never auto-retry (a pay or take must not run twice); the UI offers a manual retry;
-// - in `next dev` only, a 404 from /api/* falls back to an in-browser mock so the UI can be built
-//   before the routes exist. Production never falls back.
+// - while the server serves mock data it sends `x-demo-mock: 1`, and the page shows a badge.
 
 import type {
   AgentResult,
@@ -15,10 +14,9 @@ import type {
   PayResult,
   RevokeResult,
   SessionResult,
-  Stats,
+  StatsResult,
   TakeResult,
 } from "./types";
-import { mockApi } from "./mock";
 
 export class ApiError extends Error {
   constructor(
@@ -32,12 +30,10 @@ export class ApiError extends Error {
 
 const TIMEOUT_MS = 12_000;
 const GET_RETRIES = 2;
-const DEV = process.env.NODE_ENV === "development";
 
-/** "server": the API said it serves mock data (x-demo-mock: 1). "local": dev-only in-browser mock. */
-export type MockMode = "off" | "server" | "local";
+/** "server": the API said it serves mock data (x-demo-mock: 1). */
+export type MockMode = "off" | "server";
 let mockMode: MockMode = "off";
-let usingMock = false;
 const mockListeners = new Set<(m: MockMode) => void>();
 export function onMockChange(fn: (m: MockMode) => void) {
   mockListeners.add(fn);
@@ -47,13 +43,9 @@ export function onMockChange(fn: (m: MockMode) => void) {
   };
 }
 function setMode(m: MockMode) {
-  if (mockMode === m || mockMode === "local") return;
+  if (mockMode === m) return;
   mockMode = m;
   mockListeners.forEach((fn) => fn(m));
-}
-function setMock() {
-  usingMock = true;
-  setMode("local");
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +90,6 @@ async function request<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  if (usingMock) return mockApi<T>(method, path, body);
   const init: RequestInit = { method, body: body === undefined ? undefined : JSON.stringify(body) };
   const attempts = method === "GET" ? GET_RETRIES + 1 : 1;
   let lastErr: unknown;
@@ -107,10 +98,6 @@ async function request<T>(
       return await once<T>(path, init);
     } catch (e) {
       lastErr = e;
-      if (DEV && e instanceof ApiError && e.status === 404) {
-        setMock();
-        return mockApi<T>(method, path, body);
-      }
       if (!(e instanceof ApiError) || !e.retryable || i === attempts - 1) break;
       await sleep(600 * 2 ** i);
     }
@@ -132,7 +119,7 @@ export const api = {
   revoke: (name: string) => request<RevokeResult>("POST", "/api/revoke", { name }),
   check: (name: string) => request<MainnetVerdict>("GET", `/api/check?name=${q(name)}`),
   mute: () => request<MutePanel>("GET", "/api/mute"),
-  stats: () => request<Stats>("GET", "/api/stats"),
+  stats: () => request<StatsResult>("GET", "/api/stats"),
 };
 
 export function errorMessage(e: unknown): string {
