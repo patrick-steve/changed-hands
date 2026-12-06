@@ -15,7 +15,7 @@ export interface RefusalParty {
 
 export interface RefusalCardProps {
   name: string;
-  /** Headline sentence from the API, e.g. "alice-7k2q.demo.eth changed hands 40 seconds ago." */
+  /** Headline sentence from the API, e.g. "alice-7k2q.soter-demo.eth changed hands 40 seconds ago." */
   reason: string;
   pinned: RefusalParty;
   current: RefusalParty;
