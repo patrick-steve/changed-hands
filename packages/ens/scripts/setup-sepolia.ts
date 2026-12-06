@@ -5,9 +5,9 @@
 // Reads the repo-root .env (never committed):
 //   DEPLOYER_PRIVATE_KEY  required; pays gas, owns the parent, holds every role
 //   SEPOLIA_RPC_URL       default https://ethereum-sepolia-rpc.publicnode.com
-//   DEMO_PARENT           label of the parent .eth, default changedhands-demo
+//   DEMO_PARENT           label of the parent .eth, default soter-demo
 //   RELAYER_ADDRESS       address that runs "Take this name", default the deployer
-//   AGENT_ADDRESS         agent that writes pins; gets the changedhands.pins setter role
+//   AGENT_ADDRESS         agent that writes pins; gets the soter.pins setter role
 //
 // Writes deployments/sepolia.json at the repo root (addresses + tx hashes, no
 // secrets). Safe to rerun: finished steps print [skip].
@@ -42,7 +42,7 @@ async function main(): Promise<number> {
   const privateKey = (key.startsWith('0x') ? key : `0x${key}`) as Hex;
   const account = privateKeyToAccount(privateKey);
   const rpc = process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com';
-  const parentLabel = (process.env.DEMO_PARENT || 'changedhands-demo').replace(/\.eth$/, '').toLowerCase();
+  const parentLabel = (process.env.DEMO_PARENT || 'soter-demo').replace(/\.eth$/, '').toLowerCase();
   const relayer = process.env.RELAYER_ADDRESS?.trim();
   if (relayer && !isAddress(relayer)) {
     console.error(`RELAYER_ADDRESS is not an address: ${relayer}`);

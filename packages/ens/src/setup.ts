@@ -11,7 +11,7 @@
 //   5. UserRegistry.setParent(ETHRegistry, label) (metadata / reverse only)
 //   6. grant the relayer the registrar + unregister roles on the UserRegistry
 //      (and setAddress on the resolver) unless it already holds them
-//   7. if an agent is given, delegate it the changedhands.pins setter role
+//   7. if an agent is given, delegate it the soter.pins setter role
 import { concat, keccak256, stringToBytes } from 'viem';
 import {
   ethRegistrarAbi,
@@ -48,7 +48,7 @@ export interface DemoDeployment {
 }
 
 export interface SetupOptions {
-  /** Label of the demo parent, e.g. "changedhands-demo" for changedhands-demo.eth. */
+  /** Label of the demo parent, e.g. "soter-demo" for soter-demo.eth. */
   parentLabel: string;
   /** Address that runs "Take this name". Defaults to the deployer. */
   relayer?: Hex;
@@ -263,7 +263,7 @@ export async function setupDemoParent(deps: WriteDeps, opts: SetupOptions): Prom
     done(`grant relayer setAddress on the resolver`, txs.grantRelayerResolverRoles);
   }
 
-  // 7. Agent's pins-key role (pins live in changedhands.pins under the parent)
+  // 7. Agent's pins-key role (pins live in soter.pins under the parent)
   if (opts.agent) {
     if (await hasPinRole(publicClient, { resolver: res.address, agent: opts.agent })) {
       skip(`agent ${opts.agent} already holds the ${PINS_KEY} setter role`);

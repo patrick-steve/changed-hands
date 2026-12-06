@@ -20,7 +20,7 @@ export type EnsReadClient = Pick<PublicClient, 'readContract' | 'chain'>;
 
 /**
  * Optional shortcut: return the registry that holds the CHILDREN of `parent`
- * (e.g. the demo UserRegistry for `changedhands-demo.eth`) to skip that
+ * (e.g. the demo UserRegistry for `soter-demo.eth`) to skip that
  * `getSubregistry` lookup, or undefined/null to discover it on-chain. Every
  * ancestor's state is still read, so a stale shortcut cannot hide a parent that
  * lapsed or was re-registered.

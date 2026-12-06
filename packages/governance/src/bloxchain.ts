@@ -21,7 +21,7 @@ export const APPROVE_SELECTOR = toFunctionSelector(APPROVE_SIGNATURE);
 export const APPROVE_OPERATION = 'ERC20_APPROVE';
 
 /** Custom Bloxchain role for the agent. Bloxchain has no native "agent" role; this is RuntimeRBAC. */
-export const AGENT_ROLE_NAME = 'CHANGED_HANDS_AGENT';
+export const AGENT_ROLE_NAME = 'SOTER_AGENT';
 export const AGENT_ROLE = keccak256(toBytes(AGENT_ROLE_NAME));
 
 export const operationType = (name: string): Hex => keccak256(toBytes(name));

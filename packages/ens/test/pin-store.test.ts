@@ -9,7 +9,7 @@ import { EnsPinStore, PinWriteUnverifiedError } from '../src/pin-store';
 
 const RESOLVER = '0x00000000000000000000000000000000000000e1' as const;
 const AGENT = '0x00000000000000000000000000000000000000a6' as const;
-const RECORD = 'changedhands-demo.eth';
+const RECORD = 'soter-demo.eth';
 
 const pin = (name: string, version: bigint): Pin => ({
   name,
@@ -67,24 +67,24 @@ function fakeResolver(initial = '') {
 describe('EnsPinStore reads fail closed (review B2)', () => {
   it("an empty record ('' from a successful read) is no pins", async () => {
     const { store } = fakeResolver('');
-    expect(await store().get('alice.changedhands-demo.eth')).toBeNull();
+    expect(await store().get('alice.soter-demo.eth')).toBeNull();
     expect(await store().all()).toEqual({});
   });
 
   it('a corrupt record throws on get and put, and put does not overwrite it', async () => {
     const { chain, store } = fakeResolver('{not json');
-    await expect(store().get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
-    await expect(store().put(pin('alice.changedhands-demo.eth', 0n))).rejects.toBeInstanceOf(CorruptPinRecordError);
+    await expect(store().get('alice.soter-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
+    await expect(store().put(pin('alice.soter-demo.eth', 0n))).rejects.toBeInstanceOf(CorruptPinRecordError);
     expect(chain.setTexts).toEqual([]);
     expect(chain.record).toBe('{not json');
   });
 
   it('a malformed entry throws for its name only', async () => {
-    const good = pin('bob.changedhands-demo.eth', 2n);
+    const good = pin('bob.soter-demo.eth', 2n);
     const { store } = fakeResolver(
-      JSON.stringify({ 'alice.changedhands-demo.eth': { owner: 'nope' }, [good.name]: serializePin(good) }),
+      JSON.stringify({ 'alice.soter-demo.eth': { owner: 'nope' }, [good.name]: serializePin(good) }),
     );
-    await expect(store().get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
+    await expect(store().get('alice.soter-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
     expect(await store().get(good.name)).toEqual(good);
   });
 
@@ -92,8 +92,8 @@ describe('EnsPinStore reads fail closed (review B2)', () => {
     const { chain, store } = fakeResolver('');
     chain.revertReads = true;
     await expect(store().readRecord()).rejects.toBeInstanceOf(ContractFunctionRevertedError);
-    await expect(store().get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(ContractFunctionRevertedError);
-    await expect(store().put(pin('alice.changedhands-demo.eth', 0n))).rejects.toThrow();
+    await expect(store().get('alice.soter-demo.eth')).rejects.toBeInstanceOf(ContractFunctionRevertedError);
+    await expect(store().put(pin('alice.soter-demo.eth', 0n))).rejects.toThrow();
     expect(chain.setTexts).toEqual([]);
   });
 });
@@ -102,10 +102,10 @@ describe('EnsPinStore puts (review S1)', () => {
   it('two store instances over the same record serialise: both pins land, no retries needed', async () => {
     const { chain, store } = fakeResolver('');
     const [a, b] = [store(), store()];
-    await Promise.all([a.put(pin('bob.changedhands-demo.eth', 4n)), b.put(pin('dave.changedhands-demo.eth', 2n))]);
+    await Promise.all([a.put(pin('bob.soter-demo.eth', 4n)), b.put(pin('dave.soter-demo.eth', 2n))]);
     expect(Object.keys(JSON.parse(chain.record)).sort()).toEqual([
-      'bob.changedhands-demo.eth',
-      'dave.changedhands-demo.eth',
+      'bob.soter-demo.eth',
+      'dave.soter-demo.eth',
     ]);
     // Exactly one setText each: the shared queue, not the read-back retry, kept both.
     expect(chain.setTexts).toHaveLength(2);
@@ -113,7 +113,7 @@ describe('EnsPinStore puts (review S1)', () => {
 
   it('many concurrent puts across instances all land', async () => {
     const { chain, store } = fakeResolver('');
-    const names = Array.from({ length: 6 }, (_, i) => `p${i}.changedhands-demo.eth`);
+    const names = Array.from({ length: 6 }, (_, i) => `p${i}.soter-demo.eth`);
     await Promise.all(names.map((n, i) => store().put(pin(n, BigInt(i)))));
     expect(Object.keys(JSON.parse(chain.record)).sort()).toEqual(names);
     expect(chain.setTexts).toHaveLength(names.length);
@@ -121,34 +121,34 @@ describe('EnsPinStore puts (review S1)', () => {
 
   it('a failed put does not block the queue', async () => {
     const { chain, store } = fakeResolver('{not json');
-    const first = store().put(pin('bob.changedhands-demo.eth', 1n));
+    const first = store().put(pin('bob.soter-demo.eth', 1n));
     const second = first.catch(() => null).then(() => {
       chain.record = '';
-      return store().put(pin('dave.changedhands-demo.eth', 1n));
+      return store().put(pin('dave.soter-demo.eth', 1n));
     });
     await expect(first).rejects.toBeInstanceOf(CorruptPinRecordError);
     await second;
-    expect(Object.keys(JSON.parse(chain.record))).toEqual(['dave.changedhands-demo.eth']);
+    expect(Object.keys(JSON.parse(chain.record))).toEqual(['dave.soter-demo.eth']);
   });
 
   it('read-back: a pin overwritten by another writer is written again once', async () => {
     const { chain, store } = fakeResolver('');
     chain.clobber = 1;
-    const { txHash } = await store().put(pin('bob.changedhands-demo.eth', 4n));
+    const { txHash } = await store().put(pin('bob.soter-demo.eth', 4n));
     expect(chain.setTexts).toHaveLength(2);
     expect(txHash).toBe(`0x${'2'.padStart(64, '0')}`);
-    expect(await store().get('bob.changedhands-demo.eth')).toEqual(pin('bob.changedhands-demo.eth', 4n));
+    expect(await store().get('bob.soter-demo.eth')).toEqual(pin('bob.soter-demo.eth', 4n));
   });
 
   it('read-back: overwritten twice → PinWriteUnverifiedError with both tx hashes', async () => {
     const { chain, store } = fakeResolver('');
     chain.clobber = 2;
     const err = await store()
-      .put(pin('Bob.ChangedHands-Demo.eth', 4n))
+      .put(pin('Bob.Soter-Demo.eth', 4n))
       .catch((e: unknown) => e);
     expect(err).toBeInstanceOf(PinWriteUnverifiedError);
     const e = err as PinWriteUnverifiedError;
-    expect(e).toMatchObject({ code: 'PIN_WRITE_UNVERIFIED', pinName: 'bob.changedhands-demo.eth', key: PINS_KEY });
+    expect(e).toMatchObject({ code: 'PIN_WRITE_UNVERIFIED', pinName: 'bob.soter-demo.eth', key: PINS_KEY });
     expect(e.txHashes).toEqual([`0x${'1'.padStart(64, '0')}`, `0x${'2'.padStart(64, '0')}`]);
     expect(chain.setTexts).toHaveLength(2);
   });

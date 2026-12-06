@@ -3,7 +3,7 @@ import { parsePin, serializePin, type Pin } from '@changed-hands/core';
 import { CorruptPinRecordError, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from '../src/pin-map';
 
 const pin: Pin = {
-  name: 'alice-7k2q.changedhands-demo.eth',
+  name: 'alice-7k2q.soter-demo.eth',
   owner: '0x000000000000000000000000000000000000a11c',
   resolvedAddress: '0x000000000000000000000000000000000000a11c',
   version: 0n,
@@ -26,11 +26,11 @@ describe("entries are core's PinJson", () => {
 
 describe('pin map record', () => {
   it('encode → decode → lookup round-trips, keyed by the normalised name', () => {
-    const text = encodePinMap(withPin({}, { ...pin, name: 'Alice-7K2Q.ChangedHands-Demo.ETH' }));
+    const text = encodePinMap(withPin({}, { ...pin, name: 'Alice-7K2Q.Soter-Demo.ETH' }));
     const map = decodePinMap(text);
-    expect(Object.keys(map)).toEqual(['alice-7k2q.changedhands-demo.eth']);
-    expect(pinFromMap(map, 'ALICE-7k2q.changedhands-demo.eth')).toEqual(pin);
-    expect(JSON.parse(text)['alice-7k2q.changedhands-demo.eth'].version).toBe('0');
+    expect(Object.keys(map)).toEqual(['alice-7k2q.soter-demo.eth']);
+    expect(pinFromMap(map, 'ALICE-7k2q.soter-demo.eth')).toEqual(pin);
+    expect(JSON.parse(text)['alice-7k2q.soter-demo.eth'].version).toBe('0');
   });
 
   it('a missing or empty record is no pins (get → null)', () => {

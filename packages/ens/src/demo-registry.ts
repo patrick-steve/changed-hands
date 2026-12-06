@@ -1,6 +1,6 @@
 // Demo registry ops on a UserRegistry proxy (spike.md A3, PRD section 8).
 //
-// - The demo parent (e.g. changedhands-demo.eth) points at its own UserRegistry,
+// - The demo parent (e.g. soter-demo.eth) points at its own UserRegistry,
 //   so subnames can be registered with any expiry (no 28-day minimum, no grace).
 // - "Take this name" = unregister + register to the new owner, an instant flip
 //   that bumps the EAC version by one. The relayer needs the registrar +
@@ -96,7 +96,7 @@ export function deployPermissionedResolver(
 export interface DemoRegistryConfig extends WriteDeps {
   /** The UserRegistry proxy holding the demo subnames. */
   registry: Hex;
-  /** Parent name, e.g. changedhands-demo.eth. */
+  /** Parent name, e.g. soter-demo.eth. */
   parent: string;
   /** Resolver for subnames (the PermissionedResolver the relayer can write). */
   resolver?: Hex;
