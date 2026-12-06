@@ -5,6 +5,7 @@
 Soter stops AI agents from paying an ENS name after it has expired and been re-registered by someone else. About 75 .eth names change hands every day. On 5 December 2026 `mute.eth`, which had lapsed in August, became one of them: it now resolves to a stranger.
 
 **▶ Try it:** https://soter-roan.vercel.app/demo. Steal a name from our agent and watch it refuse to pay you. Real Sepolia transactions, no wallet needed, a few minutes.
+**🎬 Video (2:47):** https://youtu.be/upqQrQUx_Ho
 
 Built at **ETHGlobal Agentic Markets** (Dec 2026) for **ENS: Best Integration of AI Agents with ENSv2** and **Bloxchain (ParticleCS): Best Governed Agentic App**.
 
