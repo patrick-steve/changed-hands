@@ -337,3 +337,14 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 @media (min-width: 1280px) {
   main > section:is(#builders, #governed) { height: auto; min-height: calc(var(--h, 1) * 100vh); min-height: calc(var(--h, 1) * 100svh); }
 }
+/* ---------------------------------------------------------------- use it today (-a9) */
+.lp-use { list-style: none; margin: 0; padding: 0; }
+.lp-use__card { grid-column: span 3; display: grid; align-content: start; gap: 12px; }
+.lp-use__card h3 { font-family: var(--font-text); font-size: 18px; line-height: 26px; font-weight: 500; letter-spacing: -0.012em; margin: 0; }
+.lp-use__card p { margin: 0; }
+.lp-use__mono { font-family: var(--font-mono); font-size: 14px; }
+.lp-use__code { margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 20px;
+  background: color-mix(in oklab, var(--ink) 6%, transparent); border-radius: var(--ch-r-md); white-space: pre; }
+.lp-use__steps { margin: 0; padding-left: 1.25em; list-style: decimal; display: grid; gap: 4px; font-size: 15px; }
+@media (max-width: 1023px) { .lp-use__card { grid-column: span 6; } }
+@media (max-width: 639px) { .lp-use__card { grid-column: 1 / -1; } }

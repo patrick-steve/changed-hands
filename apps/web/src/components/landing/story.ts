@@ -60,6 +60,25 @@ export const STORY = {
     line: "Our agent pays Alice by her ENS name. Take the name, then ask it to pay again. No wallet, a few minutes.",
   },
 
+  /** "Use it today" (-a9). PLACEHOLDER copy for -77 to confirm; every item is gated in CLAIMS.INTEGRATIONS. */
+  useIt: {
+    title: "Use it today.",
+    lede: "Four ways in, from one click to one line of code.",
+    page: { title: "Check a name", body: "Open a page for any .eth name and share the link." },
+    api: { title: "Call one URL", body: "One GET request returns whether the name changed hands. Works from any app." },
+    mcp: {
+      title: "Add to Claude",
+      body: "Give Claude, or any assistant that supports MCP, a tool to check a name before it pays.",
+      steps: ["Open Settings, then Connectors.", "Choose Add custom connector.", "Paste the URL above and save."],
+    },
+    sdk: {
+      title: "Build it in",
+      body: "Route your agent's payments through the guard. It refuses when the name changed hands.",
+      code: 'const result = await guard.safePay("alice.eth", "5");',
+      link: "Setup in the README",
+    },
+  },
+
   builders: {
     title: "Under the hood.",
   },

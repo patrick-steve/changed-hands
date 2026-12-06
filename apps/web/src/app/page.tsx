@@ -10,6 +10,7 @@ import { Hero } from "@/components/landing/Hero";
 import { Video } from "@/components/landing/Video";
 import { Proof } from "@/components/landing/Proof";
 import { TryIt } from "@/components/landing/TryIt";
+import { UseIt } from "@/components/landing/UseIt";
 import { DemoCta } from "@/components/landing/DemoCta";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { WhyEnsv2 } from "@/components/landing/WhyEnsv2";
@@ -35,6 +36,7 @@ export default function Home() {
         <Proof />
         <HowItWorks />
         <TryIt />
+        <UseIt />
         <Video />
         <DemoCta />
         <WhyEnsv2 />
