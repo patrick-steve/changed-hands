@@ -44,7 +44,7 @@ You stay in control. The agent keeps its pins in *your* ENS name through a permi
 
 ## Why now
 - **ENSv2 went live on 27 Oct 2026** and gave every name a version counter that changes when the name is re-registered. **Changed Hands is the first product that reads it.** A raw address can't tell you it changed hands; an ENSv2 name can.
-- **ENS itself has named the pain:** its GitHub issue #489 (28 Oct 2026) lists "dropcatching, misdirected transfers". That fix (auto-renewal) protects owners. **Changed Hands protects the people paying them.**
+- **The pain is on the record:** an open issue on ENS's contracts-v2 repo ([#489](https://github.com/ensdomains/contracts-v2/issues/489), 28 Oct 2026) lists "dropcatching, lookalike addresses, misdirected transfers" as pains of name expiry. The change it proposes helps owners renew. **Changed Hands protects the people paying them.**
 - **Agents are starting to pay by name** through x402, ENS payment preferences (ENSIP-31) and agent wallets. The guard has to exist before that volume does.
 
 ## Who it's for

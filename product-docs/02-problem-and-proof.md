@@ -46,7 +46,7 @@ The same previous wallet also lost **`rate.eth`** to a professional dropcatcher 
 ## 4. The research record
 - **ACM IMC 2024, "Panning for gold.eth"** (Muzammil, Wu, Balasubramanian, Nikiforakis): **241K of 3.1M ENS names** re-registered after expiry, and **2,633 misdirected payments from 201 senders, averaging ~$1.9K**. **91% of dropcatchers profited, averaging $4.7K each.** Names whose old wallet received more money were *more likely* to be re-registered: the attackers target paid names.
 - The authors call a payer-side warning "a straightforward countermeasure" and note that no major wallet has one.
-- **ENS's own issue tracker** (`ensdomains/contracts-v2` #489, 28 Oct 2026): *"Getting blindsided by name expiries has been a historical pain point… dropcatching, lookalike addresses, misdirected transfers."* The fix it proposes is owner-side auto-renewal. **The payer side is open.**
+- **An open issue on ENS's contracts-v2 repo** ([`ensdomains/contracts-v2` #489](https://github.com/ensdomains/contracts-v2/issues/489), a contributor proposal, 28 Oct 2026): *"Getting blindsided by name expiries has been a historical pain point… dropcatching, lookalike addresses, misdirected transfers."* The change it proposes helps owners renew (a session-key rule for auto-renewal). **The payer side is open.**
 
 ## 5. Why agents turn a leak into a flood
 | A human paying by name | An agent paying by name |
