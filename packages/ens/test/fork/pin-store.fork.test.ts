@@ -65,8 +65,16 @@ describe.skipIf(!FORK)('EnsPinStore on a Sepolia fork', () => {
     expect(put.txHash).toMatch(/^0x[0-9a-f]{64}$/);
     expect(await store.get('alice.changedhands-demo.eth')).toEqual(pin('alice.changedhands-demo.eth', 0n));
 
-    // concurrent puts are queued per store, so neither read-modify-write drops the other
-    await Promise.all([store.put(pin('bob.changedhands-demo.eth', 4n)), store.put(pin('dave.changedhands-demo.eth', 2n))]);
+    // Review S1: concurrent puts from two separate store instances over the same record
+    // are serialised by the shared per-(resolver, record, key) queue, so neither
+    // read-modify-write drops the other (each put also reads its pin back).
+    const other = new EnsPinStore({
+      publicClient: fork.publicClient,
+      walletClient: agentWallet,
+      resolver,
+      recordName: RECORD_NAME,
+    });
+    await Promise.all([store.put(pin('bob.changedhands-demo.eth', 4n)), other.put(pin('dave.changedhands-demo.eth', 2n))]);
     const raw = JSON.parse(await store.readRecord());
     expect(Object.keys(raw).sort()).toEqual([
       'alice.changedhands-demo.eth',
