@@ -25,5 +25,9 @@ export {
   saltFor,
 } from './demo-registry';
 export type { DemoRegistry, DemoRegistryConfig, ProxyDeployment, RegisterResult } from './demo-registry';
+export { PINS_KEY, decodePinMap, encodePinMap, parsePin, pinFromMap, pinKey, serializePin, withPin } from './pin-json';
+export type { PinJson, PinMap } from './pin-json';
+export { EnsPinStore, PinWriteRevokedError } from './pin-store';
+export type { EnsPinStoreOptions } from './pin-store';
 export { SETUP_MIN_BALANCE_WEI, setupDemoParent } from './setup';
 export type { DemoDeployment, SetupOptions } from './setup';
