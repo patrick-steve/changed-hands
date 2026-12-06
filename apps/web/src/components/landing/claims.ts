@@ -7,6 +7,16 @@
 import type { Hex } from "@/components/demo/types";
 
 export const CLAIMS = {
+  /** The 3-minute demo video, recorded at 22:00. Set url (YouTube, Loom or a .mp4) and the slot appears. */
+  VIDEO: {
+    url: undefined as string | undefined,
+  },
+
+  /** "Real Sepolia transactions" in the hero note: on once -a9 confirms the demo sends real Sepolia txs. */
+  SEPOLIA: {
+    live: false,
+  },
+
   /** "Check any .eth name" box in section 2 (GET /api/check). On at -a9's "LIVE: /api/check" ping (-77). */
   CHECK: {
     live: true,

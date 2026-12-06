@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { KitHead, KitScripts } from "@/components/landing/KitHead";
 import { Nav } from "@/components/landing/Nav";
 import { Hero } from "@/components/landing/Hero";
+import { Video } from "@/components/landing/Video";
 import { Proof } from "@/components/landing/Proof";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { WhyEnsv2 } from "@/components/landing/WhyEnsv2";
@@ -29,6 +30,7 @@ export default function Home() {
       <Nav />
       <main id="top">
         <Hero />
+        <Video />
         <Proof />
         <HowItWorks />
         <WhyEnsv2 />
