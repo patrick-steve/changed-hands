@@ -29,15 +29,13 @@ Every number here is measured from public chain data or comes from a peer-review
 ### `mute.eth`: changed hands on 5 Dec 2026
 | | |
 |---|---|
-| Previous owner and address | `0x86A41524CB61edd8B115A72Ad9735F8068996688` |
-| ENSv1 expiry | 16 Aug 2026 |
-| Payments to the previous wallet **after expiry** | **USDC 1,199.88** on 13 Oct (tx `0x846230fc…`) and **USDC 2,241.20** on 20 Oct (tx `0x20572579…`) |
-| Earlier payments | 20 ETH (19 Dec 2025) and 10 ETH (29 Dec 2025) |
-| Re-registered by | `0x37B60408501068E81248084534eb640fA742B86f` |
+| Previous holder (last holder of the v1 BaseRegistrar token) | `0x0C8bdC6A21A2b98F4f7C6958BE1b128Df1aa3c5B` |
+| ENSv1 registration expired | 16 Aug 2026 |
+| Re-registered by (no premium) | `0x37B60408501068E81248084534eb640fA742B86f` |
 | Re-registration tx | `0x3dfc78d71f23719ed69d69bc05165d89de90effb6987fc9eab9dcef7a37e115c` (block 26,566,827) |
 | Resolves today to | **The new owner** |
 
-The same previous wallet also lost **`rate.eth`** to a professional dropcatcher on 29 Nov, for an $8,041 premium.
+`rate.eth` was also re-registered by a new owner, with a premium.
 
 ### `8881.eth`: changed hands on 5 Dec 2026
 - The previous wallet `0x229F…cF6f` received **USDC 5,804.39** on 19 Sep 2026, plus more USDC payments over the summer.
