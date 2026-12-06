@@ -29,7 +29,7 @@ export default function OpengraphImage() {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 40, fontWeight: 600, letterSpacing: -1 }}>Soter</div>
+          <div style={{ fontSize: 48, fontWeight: 600, letterSpacing: -1 }}>Soter.</div>
           <div style={{ fontSize: 22, color: MUTED }}>A payment guard for AI agents that pay ENS names</div>
         </div>
 
