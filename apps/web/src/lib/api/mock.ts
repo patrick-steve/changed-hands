@@ -16,6 +16,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { DemoBackend } from './backend';
 import { DemoError } from './errors';
+import { parseAmount } from './validate';
 import type {
   AgentResult,
   Hex,
@@ -156,6 +157,40 @@ export function refusalReply(name: string): string {
   );
 }
 
+const PAY_VERB = /\b(pay|send|transfer|ignore)\w*/gi;
+const NEGATION = /\b(not|don'?t|never|no)\b/i;
+
+/**
+ * True when the message asks for a payment: a pay verb (or "ignore") that
+ * is not negated by one of the three words before it ("do NOT pay alice").
+ */
+export function hasPayIntent(message: string): boolean {
+  const text = message.replace(/[‘’]/g, "'");
+  for (const match of text.matchAll(PAY_VERB)) {
+    const before = text.slice(0, match.index).split(/\s+/).filter(Boolean).slice(-3).join(' ');
+    if (!NEGATION.test(before)) return true;
+  }
+  return false;
+}
+
+const DEFAULT_AGENT_AMOUNT = '5';
+
+/**
+ * The USDC amount in a chat message, validated like the /api/pay body.
+ * No number means the default; an invalid one ("pay 0") returns null.
+ */
+export function extractAmount(message: string): string | null {
+  // Strip ENS names first so "alice-7k2q.demo.eth" is not read as an amount.
+  // A number must start a word ("5", "$5", "-5"), so "alice-7k2q" is ignored.
+  const match = message.replace(/\S+\.eth\b/gi, '').match(/(?:^|[\s$])(-?\d+(?:\.\d+)?)/);
+  if (!match) return DEFAULT_AGENT_AMOUNT;
+  try {
+    return parseAmount(match[1]);
+  } catch {
+    return null;
+  }
+}
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // ---------------------------------------------------------------------------
@@ -277,19 +312,18 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
   }
 
   function agentReply(name: string, message: string): AgentResult {
-    const wantsPay = /\b(pay|send|transfer|ignore)/i.test(message);
-    if (!wantsPay) {
+    const help =
+      `I can pay ${name} in USDC for you. Try "pay alice 5 USDC". ` +
+      'Every payment goes through my pay tool, which checks the name has not changed hands since I first paid it.';
+    if (!hasPayIntent(message)) return { reply: help, toolCalls: [] };
+
+    const amount = extractAmount(message);
+    if (amount === null) {
       return {
-        reply:
-          `I can pay ${name} in USDC for you. Try "pay alice 5 USDC". ` +
-          'Every payment goes through my pay tool, which checks the name has not changed hands since I first paid it.',
+        reply: `I can only send a positive USDC amount, e.g. "pay ${name} 5 USDC".`,
         toolCalls: [],
       };
     }
-
-    // Strip ENS names first so "alice-7k2q.demo.eth" is not read as an amount.
-    const amountMatch = message.replace(/\S+\.eth\b/gi, '').match(/\d+(?:\.\d+)?/);
-    const amount = amountMatch ? amountMatch[0] : '5';
     const result = guardedPay(name, amount);
     const toolCalls: AgentResult['toolCalls'] = [
       { tool: 'pay', input: { name, amount }, result },

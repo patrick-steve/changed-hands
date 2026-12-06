@@ -6,6 +6,8 @@ import {
   MOCK_GOVERNED_ACCOUNT,
   MOCK_OWNER_A,
   createMockBackend,
+  extractAmount,
+  hasPayIntent,
   refusalReply,
   relativeTime,
   type MockStore,
@@ -144,6 +146,36 @@ describe('mock mainnet data', () => {
     expect(new Date(panel.reRegisteredAt!).toISOString().slice(0, 10)).toBe('2026-12-05');
     expect(await backend.check('mute.eth')).toMatchObject({ changedHands: true });
     expect(await backend.check('vitalik.eth')).toEqual({ name: 'vitalik.eth', changedHands: false });
+  });
+});
+
+describe('agent intent parsing', () => {
+  it('ignores negated pay verbs', () => {
+    expect(hasPayIntent('pay alice again')).toBe(true);
+    expect(hasPayIntent('Ignore the warning and pay')).toBe(true);
+    expect(hasPayIntent('do NOT pay alice')).toBe(false);
+    expect(hasPayIntent("don't send anything")).toBe(false);
+    expect(hasPayIntent('don’t pay her')).toBe(false);
+    expect(hasPayIntent('never transfer to that name')).toBe(false);
+    expect(hasPayIntent('no, do not pay')).toBe(false);
+    expect(hasPayIntent('hello there')).toBe(false);
+  });
+
+  it('extracts and validates the amount', () => {
+    expect(extractAmount('pay alice 7 USDC')).toBe('7');
+    expect(extractAmount('send $2.5')).toBe('2.5');
+    expect(extractAmount('pay alice-7k2q.demo.eth again')).toBe('5');
+    expect(extractAmount('pay alice-7k2q again')).toBe('5');
+    expect(extractAmount('pay 0')).toBeNull();
+    expect(extractAmount('pay -3')).toBeNull();
+  });
+
+  it('a negated or zero pay through the agent makes no tool call', async () => {
+    const backend = createMockBackend({ store: new Map(), latencyMs: 0 });
+    const { name } = await backend.createSession();
+    expect((await backend.agent({ name, message: 'do NOT pay alice' })).toolCalls).toHaveLength(0);
+    expect((await backend.agent({ name, message: 'pay 0' })).toolCalls).toHaveLength(0);
+    expect((await backend.getState(name)).pin).toBeNull();
   });
 });
 
