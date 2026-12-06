@@ -58,6 +58,8 @@ export class Guard {
   private readonly attemptOnRefuse: boolean;
   private readonly overrideSigner: Hex | undefined;
   private readonly chainId: number;
+  /** Tail of the safePay queue: each call waits for the previous one to settle. */
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(deps: GuardDeps) {
     this.reader = deps.reader;
@@ -69,7 +71,28 @@ export class Guard {
     this.chainId = deps.chainId ?? DEFAULT_CHAIN_ID;
   }
 
-  async safePay(name: string, amount: string, opts: SafePayOptions = {}): Promise<SafePayResult> {
+  /**
+   * Check a name and pay it, pin it, warn, or refuse.
+   *
+   * Calls are serialised per Guard instance: each runs its whole read → decide →
+   * pin → allow → pay sequence exclusively. Without this, two concurrent calls (e.g.
+   * a prompt-injected parallel tool call) could race between the refusal path's
+   * isAllowed() check and its pay(): another call allowlists the payee in between,
+   * and the "rejected" attempt really pays. The lock is released whether a call
+   * resolves or throws (like `finally`), so an error never deadlocks later calls.
+   *
+   * The lock is per process and per instance. Multi-instance deployments rely on
+   * the governed account's own on-chain check (and the invariant error if it ever
+   * allows a refused payee), plus the demo backend using one guard per request flow.
+   */
+  safePay(name: string, amount: string, opts: SafePayOptions = {}): Promise<SafePayResult> {
+    const run = this.queue.then(() => this.safePayExclusive(name, amount, opts));
+    // Keep the chain alive regardless of this call's outcome; the caller still sees its own rejection.
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async safePayExclusive(name: string, amount: string, opts: SafePayOptions): Promise<SafePayResult> {
     const nowSec = this.clock();
     const key = tryNormalizeName(name);
     if (key === null) {
