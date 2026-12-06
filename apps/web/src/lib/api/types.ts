@@ -24,6 +24,8 @@ export interface NameState {
   version: number;
   expiresAt: number;
   pin: Pin | null;
+  /** Set by the real backend while a tx is in flight; the mock may omit it. */
+  pendingTx?: { kind: 'pay' | 'take' | 'revoke'; txHash: Hex };
 }
 
 /** What the guard remembered the first time it paid a name. */
