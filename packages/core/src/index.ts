@@ -2,3 +2,5 @@
 // Pure types and decision logic, plus a Guard that orchestrates injected I/O.
 export type * from './types';
 export { decide, formatAgo, normalizeName, sameAddress, shortAddress } from './decide';
+export { FakeNameReader, FakePayer, InMemoryPinStore, fakeTxHash } from './fakes';
+export type { FakePayerCall } from './fakes';
