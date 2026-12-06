@@ -9,7 +9,9 @@ import {
   type MutePanel as PkgMutePanel,
 } from '@changed-hands/mainnet';
 
+import { getMockBackend } from './backend';
 import { DemoError } from './errors';
+import { handle } from './http';
 import type { MainnetVerdict, MutePanel } from './types';
 
 /**
@@ -75,4 +77,17 @@ export async function muteMainnet(): Promise<MutePanel> {
   } catch (err) {
     throw toDemoError(err);
   }
+}
+
+/**
+ * Serves a mainnet route. Live by default (CDN-cached on success, no
+ * `x-demo-mock`); with `MAINNET_MOCK=1` it uses the mock backend and keeps
+ * the `x-demo-mock` header.
+ */
+export function serveMainnet<T>(
+  live: () => Promise<T>,
+  mock: (backend: ReturnType<typeof getMockBackend>) => Promise<T>,
+) {
+  if (isMainnetMock()) return handle(() => mock(getMockBackend()), { mock: true });
+  return handle(live, { mock: false, cache: LIVE_CACHE_CONTROL });
 }
