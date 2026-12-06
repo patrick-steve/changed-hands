@@ -2,7 +2,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, errorMessage } from "./api";
+import { ApiError, api, errorMessage } from "./api";
 import { MAINNET } from "./copy";
 import type { MainnetVerdict, MutePanel } from "./types";
 import { Button, ChainLink, RetryNote, Skeleton, Stamp, cx } from "./ui";
@@ -84,16 +84,20 @@ function Check() {
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<MainnetVerdict | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** 400 / 404: the name itself is the problem (invalid, never registered). Retrying won't help. */
+  const [notice, setNotice] = useState<string | null>(null);
   const run = async (name: string) => {
     const n = name.trim().toLowerCase();
     if (!n) return;
     setBusy(true);
     setErr(null);
+    setNotice(null);
     setRes(null);
     try {
       setRes(await api.check(n.endsWith(".eth") ? n : `${n}.eth`));
     } catch (e) {
-      setErr(errorMessage(e));
+      if (e instanceof ApiError && (e.status === 400 || e.status === 404)) setNotice(e.message);
+      else setErr(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -126,6 +130,7 @@ function Check() {
       </form>
       <div className="mt-3 min-h-14" aria-live="polite">
         {err && <RetryNote title="Mainnet didn't answer." detail={err} onRetry={() => run(q)} />}
+        {notice && <p className="rounded-md border border-line bg-paper px-4 py-3 text-[15px] text-ink">{notice}</p>}
         {res && (
           <div className={cx("rounded-md border px-4 py-3", res.changedHands ? "border-refuse/35 bg-refuse-tint" : "border-line bg-paper")}>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px] text-ink">
@@ -133,6 +138,11 @@ function Check() {
               <span className="font-mono">{res.name}</span>
               <span>{res.changedHands ? "changed hands." : "has not changed hands since it was registered."}</span>
             </p>
+            {!res.changedHands && res.newOwner && (
+              <p className="mt-2 text-[13px] text-muted">
+                owner <ChainLink value={res.newOwner} kind="address" explorer={MAINNET} />
+              </p>
+            )}
             {res.changedHands && (
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-muted">
                 {res.previousOwner && (
@@ -151,7 +161,7 @@ function Check() {
             )}
           </div>
         )}
-        {!res && !err && !busy && (
+        {!res && !err && !notice && !busy && (
           <p className="text-[13px] text-muted">
             Try{" "}
             <button type="button" className="font-mono text-ink underline decoration-line-strong underline-offset-4" onClick={() => { setQ("mute.eth"); void run("mute.eth"); }}>
