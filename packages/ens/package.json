@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:fork": "vitest run --config vitest.fork.config.ts"
+    "test:fork": "vitest run --config vitest.fork.config.ts",
+    "setup:sepolia": "tsx scripts/setup-sepolia.ts"
   },
   "dependencies": {
     "@changed-hands/core": "workspace:*",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@types/node": "24.19.4",
     "hardhat": "3.24.0",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }
