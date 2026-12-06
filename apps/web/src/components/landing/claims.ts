@@ -67,13 +67,13 @@ export const CLAIMS = {
 
 /**
  * "Built and tested" strip above the closing CTA (-77). Counts from the suites on main, 6 Dec:
- * packages/core vitest (109), packages/agent vitest (97 passed, 1 skipped), packages/governance
+ * packages/core vitest (111), packages/agent vitest (98; README #47), packages/governance
  * fork config (19 tests, run with FORK=1). Update here if the numbers move.
  */
 export const TESTED = {
   rows: [
-    { count: 109, label: "tests", what: "payment guard" },
-    { count: 97, label: "tests", what: "agent loop" },
+    { count: 111, label: "tests", what: "payment guard" },
+    { count: 98, label: "tests", what: "agent loop" },
     { count: 19, label: "fork tests", what: "Bloxchain governed account" },
   ],
   caption: "Every guard, chain and agent package went through independent adversarial review before merging.",
