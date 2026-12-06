@@ -31,6 +31,18 @@ export async function handle<T>(fn: () => Promise<T>): Promise<NextResponse<T | 
   }
 }
 
+/**
+ * Handler for a method a route does not support: 405 `{ error }` with an
+ * `Allow` header, built by `respond` like every other response.
+ */
+export function methodNotAllowed(allow: 'GET' | 'POST') {
+  return function notAllowed(): NextResponse<ApiError> {
+    const res = respond<ApiError>({ error: 'Method not allowed' }, 405);
+    res.headers.set('Allow', allow);
+    return res;
+  };
+}
+
 /** Parses a JSON body. An empty body reads as `{}`; malformed JSON is a 400. */
 export async function readJson(req: Request): Promise<unknown> {
   const text = await req.text();

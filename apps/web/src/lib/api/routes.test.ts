@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { POST as pay } from '@/app/api/pay/route';
+import { POST as postOnMute } from '@/app/api/mute/route';
 import { POST as override } from '@/app/api/override/route';
+import { GET as getOnPay, POST as pay } from '@/app/api/pay/route';
 
 import { parseAmount, parseName, parseOverrideRequest } from './validate';
 
@@ -22,6 +23,18 @@ describe('route validation', () => {
     expect((await pay(post('{not json'))).status).toBe(400);
     const res = await override(post(JSON.stringify({ name: 'alice-abcd.demo.eth', signature: 'x' })));
     expect(res.status).toBe(400);
+  });
+
+  it('returns 405 { error } with Allow and x-demo-mock on unsupported methods', async () => {
+    const res = await getOnPay();
+    expect(res.status).toBe(405);
+    expect(res.headers.get('allow')).toBe('POST');
+    expect(res.headers.get('x-demo-mock')).toBe('1');
+    expect(await res.json()).toEqual({ error: 'Method not allowed' });
+
+    const onGetRoute = await postOnMute();
+    expect(onGetRoute.status).toBe(405);
+    expect(onGetRoute.headers.get('allow')).toBe('GET');
   });
 
   it('parses names, amounts and both signature forms', () => {

@@ -1,6 +1,6 @@
 /** POST /api/session: creates the visitor's own demo name, owned by owner A. */
 import { getBackend } from '@/lib/api/backend';
-import { handle, readJson } from '@/lib/api/http';
+import { handle, readJson, methodNotAllowed } from '@/lib/api/http';
 import { parseSessionRequest } from '@/lib/api/validate';
 
 export const runtime = 'nodejs';
@@ -12,3 +12,9 @@ export async function POST(req: Request) {
     return getBackend().createSession();
   });
 }
+
+const notAllowed = methodNotAllowed('POST');
+export const GET = notAllowed;
+export const PUT = notAllowed;
+export const PATCH = notAllowed;
+export const DELETE = notAllowed;
