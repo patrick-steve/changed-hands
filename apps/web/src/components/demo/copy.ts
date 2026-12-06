@@ -8,9 +8,10 @@ export const CLAIMS = {
   M3: {
     pinRecord: "Kept in one text record, changedhands.pins, in your ENS name. The agent's role can write that key and nothing else.",
     revokeTitle: "Owner controls",
-    revokeBody: "The agent writes pins with a role you delegated. One transaction takes it back.",
+    revokeBody: "The agent writes pins with a role you delegated. Revoke it and the agent can't pay anyone new.",
     revokeButton: "Revoke the agent's role",
-    revokedBody: "Role revoked. The agent can no longer write pins to your name.",
+    revokedBody: "Role revoked. The agent can't pin, so it can't pay anyone new. Names it already pinned still work.",
+    revokedTry: "See it: approve paying the new owner",
   },
   /** M4: the agent pays from a Bloxchain governed account; allowed and rejected are both on-chain. */
   M4: {

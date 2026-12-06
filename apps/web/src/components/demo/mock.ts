@@ -152,6 +152,15 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
       case "POST /api/override": {
         const m = must(b.name);
         const s = m.state;
+        if (m.revoked) {
+          // Fails closed: a new payee needs a new pin, and the agent can no longer record one.
+          return {
+            verdict: "refused",
+            reason: "Couldn't record the pin (agent's record permission revoked?), so not paying a new payee.",
+            pin: s.pin!,
+            current: s,
+          } satisfies PayResult;
+        }
         const pin: Pin = {
           name: s.name,
           owner: s.owner,
