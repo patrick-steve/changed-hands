@@ -201,11 +201,17 @@ function LedgerRowView({ row, label }: { row: LedgerRow; label: (a: string) => s
           {ok ? (row.reason ?? "COMPLETED") : `reverted${row.reason ? `: ${shortenInline(row.reason)}` : ""}`}
         </span>
         <span aria-hidden className="text-muted">·</span>
-        <ChainLink value={row.txHash} prefix="tx" />
+        {/* A rejected governed tx is mined (Etherscan says Success); the FAILED record is in its logs. */}
+        <ChainLink value={row.txHash} prefix="tx" fragment={ok ? undefined : "eventlog"} />
       </p>
       <p className="col-start-2 font-mono text-[13px] text-muted">
         {row.amount} USDC to {short(row.to)}
       </p>
+      {!ok && (
+        <p className="col-start-2 text-[13px] text-muted">
+          Mined, recorded on-chain as FAILED{row.reason ? `: ${shortenInline(row.reason)}` : ""}
+        </p>
+      )}
     </li>
   );
 }

@@ -69,6 +69,7 @@ export function ChainLink({
   explorer = SEPOLIA,
   label,
   prefix,
+  fragment,
   className,
 }: {
   value: Hex | string;
@@ -77,6 +78,8 @@ export function ChainLink({
   label?: ReactNode;
   /** Words before the short hash, e.g. "payment tx": the hash itself always shows. */
   prefix?: string;
+  /** Explorer page section, e.g. "eventlog" for a governed tx whose failure is in its logs. */
+  fragment?: string;
   className?: string;
 }) {
   const [mock, setMock] = useState(false);
@@ -93,7 +96,7 @@ export function ChainLink({
   }
   return (
     <a
-      href={`${explorer}/${kind}/${value}`}
+      href={`${explorer}/${kind}/${value}${fragment ? `#${fragment}` : ""}`}
       target="_blank"
       rel="noreferrer"
       className={cx(
