@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@changed-hands/mainnet"],
+  // Workspace packages ship TypeScript source; Next compiles them.
+  transpilePackages: ["@changed-hands/mainnet", "@changed-hands/core"],
 };
 
 export default nextConfig;
