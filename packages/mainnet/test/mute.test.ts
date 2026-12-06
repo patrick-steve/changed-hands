@@ -12,10 +12,7 @@ describe('getMutePanel (recorded mainnet responses)', () => {
     const panel = await getMutePanel();
     expect(panel).toEqual(recorded.cases.mutePanel.ok);
     expect(panel.changedHands).toBe(true);
-    expect(panel.inflows).toEqual([
-      { txHash: '0x846230fc2de8957e894733ad4f945b459eef4851e62809fb21c80fb1f7c4dd1d', amountUsd: 1199.884468, token: 'USDC', at: 1791906935 },
-      { txHash: '0x205725791aeb547e365f55d657784940a5582ce86b35214bb9c3c02b921e478a', amountUsd: 2241.199651, token: 'USDC', at: 1792456427 },
-    ]);
+    expect(panel.inflows).toEqual([]);
     expect(misses).toEqual([]);
   });
 
@@ -30,7 +27,7 @@ describe('getMutePanel (recorded mainnet responses)', () => {
   });
 
   it('ignores same-symbol tokens at other addresses and outbound transfers', async () => {
-    const owner = '0x86A41524CB61edd8B115A72Ad9735F8068996688';
+    const owner = '0x0C8bdC6A21A2b98F4f7C6958BE1b128Df1aa3c5B';
     const page = JSON.stringify({
       next_page_params: null,
       items: [

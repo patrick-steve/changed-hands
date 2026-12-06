@@ -33,11 +33,11 @@ describe('migration and same-owner cases', () => {
   });
 
   it('the same wallet re-registering its own lapsed name is not a change of hands', async () => {
-    // mute.eth fixtures, but the ENSv1 registry says the previous controller IS the new owner.
-    const registryCall = keys.find((k) => k.startsWith('RPC eth_call') && k.toLowerCase().includes('00000000000c2e074ec69a0dfb2997ba6c7d2e1e'))!;
+    // mute.eth fixtures, but the ENSv1 token's last holder IS the new owner.
+    const holderCall = keys.find((k) => k.toLowerCase().includes('/tokens/0x57f1887a8bf19b14fc0df6fd9b2acc9af147ea85/instances/'))!;
     const newOwner = '0x37B60408501068E81248084534eb640fA742B86f';
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, result: `0x${'0'.repeat(24)}${newOwner.slice(2).toLowerCase()}` });
-    const { misses } = stubFetchWithFixtures({ [registryCall]: { status: 200, body } });
+    const body = JSON.stringify({ next_page_params: null, items: [{ transaction_hash: '0x' + '0'.repeat(64), timestamp: '2021-10-02T00:00:00.000000Z', from: { hash: '0x' + '1'.repeat(40) }, to: { hash: newOwner }, token: {}, total: { value: '1' } }] });
+    const { misses } = stubFetchWithFixtures({ [holderCall]: { status: 200, body } });
     const v = await getVerdict('mute.eth');
     expect(v.changedHands).toBe(false);
     expect(v.previousOwner).toBe(newOwner);
