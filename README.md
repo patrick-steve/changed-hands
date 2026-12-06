@@ -21,6 +21,25 @@ Built at **ETHGlobal Agentic Markets** (Dec 2026) for **ENS: Best Integration of
   - **Look up any name:** type any .eth name and see whether it changed hands, read live from mainnet.
 - **Why it's different:** other agent guards ask *"is this address bad?"*. Soter asks *"is this name still the party I paid before?"* That's a different attack, and it relies on a signal only ENSv2 provides.
 
+## Use it today
+
+| Who | How |
+|---|---|
+| **Anyone** | Check a name before you pay it, and share the result: [soter-roan.vercel.app/check/rate.eth](https://soter-roan.vercel.app/check/rate.eth) |
+| **Any agent, app or no-code tool** | One public URL (CORS open): `curl "https://soter-roan.vercel.app/api/check?name=rate.eth"` returns `changedHands`, the previous and new owner, and the re-registration tx |
+| **Claude and other AI assistants** | Add Soter as a custom connector (MCP, no install, no key): `https://soter-roan.vercel.app/api/mcp`. Its `check_ens_name` tool tells the assistant not to pay a name that changed hands |
+| **Builders** | Put the full guard inside your agent's pay tool (pin, check, refuse, owner override) |
+
+```ts
+const guard = new Guard({
+  reader: createNameReader({ client }),   // registry owner + ENSv2 version
+  store:  new EnsPinStore({ /* … */ }),   // pins in your own ENS text record
+  payer:  createGovernedPayer({ /* … */ }), // or your own wallet payer
+});
+const { verdict } = await guard.safePay("alice.eth", "5"); // "paid" | "warn" | "refused"
+```
+The packages live in this repo (`packages/core`, `packages/ens`, `packages/governance`) and aren't published to npm yet.
+
 ## How it works
 
 | Step | What happens | ENS / chain primitive |
