@@ -10,21 +10,22 @@
 | Customer | Pain | What they buy | Model |
 |---|---|---|---|
 | **Agent-payment SDKs and agent wallets** (x402 clients, agent kits, smart-account modules) | One misdirected agent payment is a headline and a support ticket | `safePay()` / `safeResolve()` as a default guard | Open-source SDK (adoption) plus a hosted verdict API with SLA |
-| **Wallets and transaction-screening APIs** (the Blockaid / Webacy category) | They screen addresses, not name continuity, so this risk is invisible to them | The **verdict feed**: "changed hands since X" for any name, in real time | Per-call API pricing, or an x402 pay-per-query endpoint |
+| **Wallets and transaction-screening APIs** (the Blockaid / Webacy category) | They screen addresses, not name continuity, so this risk is invisible to them | The **verdict feed** (roadmap): "changed hands since X" for any name, in real time | Per-call API pricing, or an x402 pay-per-query endpoint |
 | **Teams paying contributors, vendors and payroll to ENS names** (DAOs, crypto payroll tools) | Recurring payments to names that silently change owner | A continuity check in their payout flow | Per-seat or per-payout pricing through payroll partners |
 | **ENS DAO** | Expiry pains listed in contracts-v2 #489; trust in "pay a name" | A public-good verdict feed plus the `payee-continuity` standard | Public-goods grant |
 
-**Running cost is tiny.** One watcher, one resolver gateway and public RPCs, so the verdict feed costs a few dollars a month to serve. Any paying customer is margin.
+**Running cost is tiny (planned).** One watcher, one resolver gateway and public RPCs, so the verdict feed costs a few dollars a month to serve. Any paying customer is margin.
 
 ## Why us, why this is defensible
 - **First consumer of the ENSv2 version signal.** We know the trap (token ID regenerates on role changes) and the fix (pin the EAC version).
-- **Data moat:** the watcher builds the history of which names changed hands, when, and from whom. Recovering old owners after ENSv2's Graveyard clears v1 records needs historical indexing that a newcomer has to rebuild.
-- **Standards position:** the `payee-continuity` record proposal next to ENSIP-31 puts Changed Hands at the spec level, not just as an app.
+- **Data moat (roadmap):** the watcher would build the history of which names changed hands, when, and from whom. Recovering old owners after ENSv2's Graveyard clears v1 records needs historical indexing that a newcomer has to rebuild.
+- **Standards position:** the `payee-continuity` record proposal next to ENSIP-31 puts Soter at the spec level, not just as an app.
 
 ## Roadmap
 | When | What |
 |---|---|
-| **This weekend** | Agent guard + pins as ENS records under delegated access + Bloxchain governed payments + mainnet watcher + `*.changedhands.eth` verdicts + live demo |
+| **This weekend (built)** | Agent guard (Pin / Check / Refuse, signed owner override) + pins in one ENS text record under delegated, revocable access + ENSv2 reader + Bloxchain governed payments (proven on a Sepolia fork) + live mainnet lookup for any `.eth` name |
+| **Next (not built)** | 24/7 mainnet watcher + verdicts published as public ENS names + live counters |
 | **Next 2 weeks** | PR to viem/ENSjs: `safeResolve(name) → {address, pinnedSince, changedHands}`. Publish the `payee-continuity` ENSIP note. |
 | **Next month** | Verdict feed as an x402 pay-per-query endpoint; plug-ins for agent frameworks; a Safe/smart-account module |
 | **Next quarter** | Partner with a screening API and a crypto payroll tool. Expand from re-registrations to lookalike names and address poisoning in the same "payee continuity" frame. |

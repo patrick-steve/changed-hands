@@ -7,7 +7,7 @@ Background, problem and proof: `README.md`, `product-docs/01..07`. This PRD cove
 ## 1. Goal
 A judge opens one link with no wallet and, in under 3 minutes:
 1. watches an AI agent pay `alice-xxxx.demo.eth` (pinned; a Bloxchain governed account **allows** it on Sepolia);
-2. takes the name from their own phone (ENSv2 version ticks 1 → 2);
+2. takes the name from their own phone (ENSv2 version ticks 0 → 1);
 3. asks the agent to pay again. It's **refused**: the guard blocks it and the governed account **rejects** it on-chain;
 4. tries to talk the agent into paying. It's still refused, because the guard is code, not a prompt;
 5. checks any real mainnet name (e.g. `mute.eth`) and sees that it changed hands, from live data.
@@ -124,7 +124,7 @@ Full notes and runnable simulation scripts: `coordination/private/spike.md` (loc
 - Bloxchain has no native "agent" role. Be honest: the agent proposes, the governed account executes under the owner's policy. Exact signer arrangement per the SDK, decided in PR 7.
 
 **Mainnet (GO, live)**
-- mute.eth: re-registration tx `0x3dfc78d7…115c`, previous owner `0x86A4…6688`, new owner `0x37B6…B86f`, Oct USDC inflows 1,199.88 + 2,241.20. Use **Blockscout** for event lookups (publicnode refuses wide `eth_getLogs`).
+- mute.eth: v1 registration expired 16 Aug 2026; re-registered 5 Dec 2026, tx `0x3dfc78d7…115c`, by `0x37B6…B86f` (no premium). Previous holder (last holder of the v1 BaseRegistrar token): `0x0C8b…3c5B`. Use **Blockscout** for event lookups (publicnode refuses wide `eth_getLogs`).
 - **mute.eth's v2 version is 0.** Today's mainnet re-registrations are v1 names coming into v2, so the counter doesn't move for them. The mainnet verdict uses the **v1 rule** (v1 registration expired and v1 owner ≠ v2 owner). The pitch names both: "ENSv2's version counter for v2 names; v1 history for names arriving from v1."
 
 **Testing without funds:** every write path is tested against a **Hardhat in-process fork of Sepolia** (`hardhat` network forking `SEPOLIA_RPC_URL`, impersonating accounts / `hardhat_setBalance`, `evm_increaseTime` for expiry). Real Sepolia deploys happen once the wallet is funded.
