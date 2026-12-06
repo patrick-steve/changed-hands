@@ -88,14 +88,28 @@ export interface LiveDeps {
  * takes any name the visitor types; this keeps the live guard (and the
  * owner's automatic payee approval) off names the demo did not mint.
  */
-export function scopeReader(reader: NameReader, parent: string): NameReader {
+export function scopeReader(
+  reader: NameReader,
+  parent: string,
+  opts: { staleRetries?: number; staleDelayMs?: number } = {},
+): NameReader {
+  const retries = opts.staleRetries ?? 6;
+  const delay = opts.staleDelayMs ?? 2_500;
   return {
-    read(name) {
+    async read(name) {
       const label = name.endsWith(`.${parent}`) ? name.slice(0, -parent.length - 1) : '';
       if (!/^[a-z0-9-]+$/.test(label)) {
-        return Promise.reject(new DemoError(400, `The demo agent only pays names under ${parent}.`));
+        throw new DemoError(400, `The demo agent only pays names under ${parent}.`);
       }
-      return reader.read(name);
+      // Every demo name was minted with an owner and an addr record, so "unregistered" or
+      // "resolves nowhere" is almost always a load-balanced RPC backend a block behind the
+      // session's own register. Re-read for up to ~15 s before believing it.
+      let snap = await reader.read(name);
+      for (let i = 0; i < retries && (snap.owner === null || snap.resolvedAddress === null); i++) {
+        await new Promise((r) => setTimeout(r, delay));
+        snap = await reader.read(name);
+      }
+      return snap;
     },
   };
 }
