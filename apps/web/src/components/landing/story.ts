@@ -60,7 +60,7 @@ export const STORY = {
     line: "Our agent pays Alice by her ENS name. Take the name, then ask it to pay again. No wallet, a few minutes.",
   },
 
-  /** "Use it today" (-a9). PLACEHOLDER copy for -77 to confirm; every item is gated in CLAIMS.INTEGRATIONS. */
+  /** "Use it today" (-a9). Copy approved by -77; every item is gated in CLAIMS.INTEGRATIONS. */
   useIt: {
     title: "Use it today.",
     lede: "From one click to one line of code.",
@@ -69,7 +69,7 @@ export const STORY = {
     mcp: {
       title: "Add to Claude",
       body: "Give Claude, or any assistant that supports MCP, a tool to check a name before it pays.",
-      steps: ["Open Settings, then Connectors.", "Choose Add custom connector.", "Paste the URL above and save."],
+      steps: ["In Claude, open Settings, then Connectors.", "Choose Add custom connector and paste the URL.", "Ask: “Is rate.eth safe to pay?”"],
     },
     sdk: {
       title: "Build it in",

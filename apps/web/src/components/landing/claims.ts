@@ -24,15 +24,15 @@ export const CLAIMS = {
 
   /**
    * "Use it today" block (-a9): four ways in. Each item shows only once -a9 pings it merged and deployed;
-   * the block hides while none is live. URLs are placeholders until then: confirm them at the ping.
+   * the block hides while none is live. All three live on prod: -a9, 7 Dec (URLs confirmed).
    */
   INTEGRATIONS: {
     /** Shareable page per name: /check/<name>. */
-    page: { live: false, example: "/check/rate.eth" },
+    page: { live: true, example: "/check/rate.eth" },
     /** Public, CORS-enabled GET /api/check. */
-    api: { live: false, url: "https://soter-roan.vercel.app/api/check?name=rate.eth" },
+    api: { live: true, url: "https://soter-roan.vercel.app/api/check?name=rate.eth" },
     /** Remote MCP connector for Claude and other assistants. */
-    mcp: { live: false, url: "https://soter-roan.vercel.app/api/mcp" },
+    mcp: { live: true, url: "https://soter-roan.vercel.app/api/mcp" },
     /** Guard.safePay in packages/core (private package: clone the repo, no npm claim). Real today. */
     sdk: { live: true },
   },
