@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:fork": "vitest run --config vitest.fork.config.ts",
-    "setup:sepolia": "tsx ../../scripts/setup-governance.ts"
+    "setup:sepolia": "tsx ../../scripts/setup-governance.ts",
+    "demo:sepolia": "tsx ../../scripts/demo-governance.ts"
   },
   "dependencies": {
     "@bloxchain/contracts": "2.0.0",
