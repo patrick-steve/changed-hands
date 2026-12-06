@@ -30,6 +30,7 @@ const NAMES = {
   muteStory: 'mute.eth', // re-registered 5 Dec 2026, no premium
   premium: '8881.eth', // re-registered 5 Dec 2026 paying a USDC premium
   firstRegistration: 'stralynt.eth', // first-ever registration, no ENSv1 or earlier ENSv2 history
+  migrated: 'nick.eth', // ENSv1 name migrated by its owner: v2 mint is not a purchase
   unknown: 'zzzqqqxx9912.eth', // never registered
 } as const;
 

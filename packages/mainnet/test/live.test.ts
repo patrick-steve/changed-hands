@@ -9,6 +9,12 @@ describe.skipIf(!process.env.LIVE)('live mainnet smoke', () => {
     expect(v.changedHands).toBe(true);
   }, 60_000);
 
+  it('nick.eth (migrated, never re-registered) has not changed hands', async () => {
+    const v = await getVerdict('nick.eth');
+    console.log('LIVE nick', JSON.stringify(v));
+    expect(v.changedHands).toBe(false);
+  }, 60_000);
+
   it('mute panel includes the old wallet\'s October USDC inflows', async () => {
     const p = await getMutePanel();
     console.log('LIVE panel', JSON.stringify(p, null, 2));
