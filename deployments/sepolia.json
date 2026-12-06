@@ -1,1 +1,36 @@
-{}
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "parent": "soter-demo.eth",
+  "owner": "0xA193377f5a31a9FC42e4166b663a49b806407B63",
+  "relayer": "0xA193377f5a31a9FC42e4166b663a49b806407B63",
+  "agent": "0x8C2112bb04BB877165327DB7bF5C4b9E8eA49718",
+  "pins": {
+    "recordName": "soter-demo.eth",
+    "key": "soter.pins"
+  },
+  "userRegistry": "0xF57ac7B063b0BAA88841fb087A4707E4e424038d",
+  "permissionedResolver": "0xA5C3C85d961FFeFBe79c661b3F9c342531cBCbc9",
+  "parentExpiresAt": 1798986408,
+  "contracts": {
+    "chainId": 11155111,
+    "ethRegistry": "0xD4eBcbBdF463C9c45784603Db0dDD499BC44A8B4",
+    "ethRegistrar": "0xf633e7FC17e2bbE0D0965D18ec1821dcB754a3d3",
+    "universalResolver": "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe",
+    "verifiableFactory": "0xDa70306C98E97eCe36F997a21368e53298572991",
+    "userRegistryImpl": "0x9BD8a88719068D09ecee662f36C0E3856708366a",
+    "permissionedResolverImpl": "0x115eb53F0c60696633855F90b138178Fb40b2b2C",
+    "mockUsdc": "0x240b0316Df57887DBBE58b586508b19e633a14aa"
+  },
+  "txs": {
+    "mintUsdc": "0xf2faf1c3fddc335b4d893aa9e21858ddb2532d47f30bb3af97ff041af6344baa",
+    "deployUserRegistry": "0xf84b30dd1ee46f51538a7b82166f12b935b37914be3ca8e4873b9282604a6c33",
+    "deployPermissionedResolver": "0x37310e52856fac25daf9b4e0059c3f7b24fead00d812bba341020ed4cbb3fe81",
+    "commit": "0x5eda1490a65fd8bf617a058856fdf4fd6d79ad3b08802017037da6b161f547a4",
+    "approve": "0xd0f7fb95696d47bd9dce466f7be1aeefc6610594e7a2a216762597f6edc35410",
+    "register": "0x34a4a4a7adce0b74ec91f496cdb4de52aebc557a5f8c3760f43cdc3687482b9a",
+    "setParent": "0x4d60e9ca25d84780067084aabf002f00ca58e7295f1ba75d24c266a32d7898cf",
+    "grantAgentPinRole": "0xfd310c1c6a1af13317d8e798ced7c561f6916c35e615224f8694952835789fcb"
+  },
+  "updatedAt": "2026-12-06T14:27:16.297Z"
+}

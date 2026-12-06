@@ -1,1 +1,34 @@
-{}
+{
+  "chainId": 11155111,
+  "account": "0xA452aD5f5a221C9e384EBe3BCE06bC24c8aD5296",
+  "gate": "0xaE9C1217Bf79ada7DAaba598A25eA469e4ba7680",
+  "token": "0x240b0316Df57887DBBE58b586508b19e633a14aa",
+  "owner": "0xA193377f5a31a9FC42e4166b663a49b806407B63",
+  "agent": "0x8C2112bb04BB877165327DB7bF5C4b9E8eA49718",
+  "agentRole": "0x8ad6ee6b9a4f025e3ea1c2bc8bb03e03c478d6fc73dd925458a24e26c2d1e9c3",
+  "txs": {
+    "deployGate": "0xcdb9a20a954eb7460d695985d8b37f64d8d45f6819e2900e9b53efa2669a2f42",
+    "guardConfig": "0xc234672af8e262b5fe38b2a3b881c7c5af66664e1564c4b8a9c84f25d3879879",
+    "roleConfig": "0xb06beb287e28c275e4d6ada86046b0adfd0db2de80da7aa8b3fd768dcc738a8d",
+    "approveGate": "0xc153749e612a304a6a48d0c1cf223ed52f0e092a8e4b6a34cd68dbc299646733",
+    "fundAccount": "0xb34e44bbc322b5f0da83340bedf99b15e3d0f366905e2529a6a4cecb5868ddea"
+  },
+  "demo": {
+    "pinned": "0x000000000000000000000000000000000000a11c",
+    "unpinned": "0x0000000000000000000000000000000000000b0b",
+    "amount": "1",
+    "pinTx": "0xaf45e365afb07236f79fe9526ddc31827a7eae758e510ff66531324e2faa50c7",
+    "allowed": {
+      "txHash": "0x89e3420553d1c817596007e0fd284f076769dcf5d09f90a2e52cd0a73a24c514",
+      "status": "allowed",
+      "reason": "COMPLETED",
+      "bloxTxId": "4"
+    },
+    "rejected": {
+      "txHash": "0x9eef429e605d687a7db5f2831936a5cb97bb9eac33b237712f077ac3ffa7106a",
+      "status": "rejected",
+      "reason": "NotPinned",
+      "bloxTxId": "5"
+    }
+  }
+}
