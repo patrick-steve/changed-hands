@@ -6,16 +6,26 @@ export type Hex = `0x${string}`;
 export interface MainnetVerdict {
   name: string;
   changedHands: boolean;
+  /**
+   * Who held the name before. For an earlier ENSv2 registration this is the
+   * owner at that purchase, not necessarily the holder when it expired. For
+   * ENSv1 it is the registry controller. Omitted when it cannot be recovered.
+   */
   previousOwner?: Hex;
   newOwner?: Hex;
   reRegisteredTx?: Hex;
-  /** unix seconds */
+  /** Unix SECONDS (not ms; the web route converts). */
   reRegisteredAt?: number;
-  /** decimal ETH string, "0" when no premium was paid */
+  /**
+   * APPROXIMATE ETH at today's price: the premium is paid in USDC and converted
+   * with the live ETH/USD price. "0" when no premium was paid; omitted when
+   * the token or the price is unknown.
+   */
   premiumEth?: string;
 }
 
 export interface MutePanel extends MainnetVerdict {
+  /** `at` is unix SECONDS; amountUsd counts USDC as 1 USD. */
   inflows: { txHash: Hex; amountUsd: number; token: 'USDC'; at: number }[];
 }
 
