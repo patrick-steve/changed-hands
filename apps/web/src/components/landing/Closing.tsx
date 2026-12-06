@@ -1,4 +1,5 @@
 import { CLAIMS } from "./claims";
+import { TAGLINE } from "./story";
 import { Arrow, CTA, DEMO_HREF, GITHUB_HREF } from "./Nav";
 
 const COLS: { head: string; links: { href: string; label: string; external?: boolean }[] }[] = [
@@ -6,7 +7,8 @@ const COLS: { head: string; links: { href: string; label: string; external?: boo
     head: "Product",
     links: [
       { href: "#how", label: "How it works" },
-      { href: "#ensv2", label: "Why ENSv2" },
+      { href: "#try", label: "Look up a name" },
+      { href: "#builders", label: "Under the hood" },
       { href: "#governed", label: CLAIMS.M4.live ? "Governed account" : "Can't be talked round" },
     ],
   },
@@ -32,8 +34,7 @@ export function Closing() {
       <div className="wrap">
         <div className="closing__cta close--type">
           <div className="section-head">
-            <h2 id="close-h">Try to steal a name.</h2>
-            <p>Take a demo name from its owner, then ask the agent to pay it. No wallet needed.</p>
+            <h2 id="close-h">{TAGLINE}</h2>
           </div>
           <a className="btn btn--primary btn--xl btn--wide" href={DEMO_HREF}>
             {CTA}

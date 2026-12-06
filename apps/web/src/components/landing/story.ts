@@ -1,0 +1,66 @@
+// The page's story copy in one place: -77 Pass 5 (coordination/STEERING.md), picked by the user, 6 Dec.
+// -77 owns the words; the landing session owns the slots. No string here is a new claim.
+
+export const TITLE = "Don't let your agent pay a stranger.";
+export const TAGLINE = "Know who you're paying.";
+export const DESCRIPTION =
+  "About 75 expired ENS names are re-registered by someone new every day. Soter checks who owns the name before your AI agent pays, and asks you if it changed. Know who you're paying.";
+
+export const STORY = {
+  hero: {
+    pill: "For AI agents paying ENS names",
+    lede: "You pay alice.eth every month. Say Alice forgets to renew and a stranger registers the name. Your AI agent keeps paying alice.eth, now to the stranger. Soter stops that payment and asks you.",
+    secondary: "How Soter stops it",
+  },
+
+  /** Above the fold: the problem in three frames. No addresses, no links (alice.eth is a real name). */
+  strip: {
+    label:
+      "Example, in three frames. One: your agent pays alice.eth 5 USDC and it is sent to Alice. Two: alice.eth expires and a stranger registers it. Three: your agent tries to pay alice.eth 5 USDC again; Soter refuses because the name has a new owner, and asks you.",
+    frames: [
+      { say: "Your agent pays Alice", left: "Pay alice.eth 5 USDC", right: "✓ Sent to Alice" },
+      { say: "The name changes hands", left: "alice.eth expired", right: "Registered by a stranger" },
+      { say: "Soter stops the next one", left: "Pay alice.eth 5 USDC", right: "new owner. Asking you." },
+    ],
+  },
+
+  why: {
+    title: "This happens about 75 times a day.",
+    lede: "When an ENS name expires, anyone can register it. Most go to someone new. People sometimes notice the new address. Agents don't: they pay “the same as last time”.",
+    figures: [
+      { value: "~75", label: "expired .eth names re-registered every day" },
+      { value: "96%", label: "went to someone new, where the old owner is on record" },
+      { value: "2,633", label: "payments already sent to a name's new owner, ~$1.9K on average" },
+    ],
+    source:
+      "Re-registrations: our count of ENSv2 mainnet registrations, 27 Oct to 5 Dec 2026. Payments: Muzammil et al., ACM IMC 2024.",
+    receiptEyebrow: "It already happened",
+  },
+
+  how: {
+    title: "How Soter stops it.",
+    steps: [
+      { title: "Remembers who you paid", body: "The first time your agent pays a name, Soter notes who owns it." },
+      { title: "Checks before every payment", body: "Each later payment looks the name up again and compares the owner." },
+      {
+        title: "Refuses and asks you",
+        body: "If the owner changed, the money stays put until you decide. No prompt can talk the agent past it.",
+      },
+    ],
+    more: "What's under the hood",
+  },
+
+  tryIt: {
+    title: "Check any name you pay.",
+    lede: "Type any .eth name. Soter reads its history from Ethereum mainnet and tells you if it changed hands.",
+  },
+
+  demo: {
+    title: "Now try to steal a name.",
+    line: "Our agent pays Alice by her ENS name. Take the name, then ask it to pay again. No wallet, about 60 seconds.",
+  },
+
+  builders: {
+    title: "Under the hood.",
+  },
+} as const;

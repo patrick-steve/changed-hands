@@ -1,4 +1,3 @@
-import { CLAIMS } from "./claims";
 
 export const DEMO_HREF = "/demo";
 export const GITHUB_HREF = "https://github.com/patrick-steve/soter";
@@ -14,10 +13,10 @@ export function Arrow() {
 }
 
 const LINKS = [
-  { href: "#proof", label: "Proof" },
-  { href: "#how", label: "Steps" },
-  { href: "#ensv2", label: "ENSv2" },
-  { href: "#governed", label: CLAIMS.M4.live ? "Bloxchain" : "Safety" },
+  { href: "#proof", label: "Problem" },
+  { href: "#how", label: "How it works" },
+  { href: "#try", label: "Try it" },
+  { href: "#builders", label: "For builders" },
 ];
 
 export function Nav() {
