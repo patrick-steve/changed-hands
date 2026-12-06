@@ -301,7 +301,13 @@ function Dock({ demo }: { demo: Demo }) {
 
   const failure = f && f.action !== "revoke" && (
     <RetryNote
-      title={f.action === "take" ? "The takeover didn't go through." : COPY.slowNetwork}
+      title={
+        f.action === "take"
+          ? "The takeover didn't go through."
+          : f.action === "override"
+            ? "Paying the new owner didn't go through."
+            : COPY.slowNetwork
+      }
       detail={f.message}
       onRetry={demo.actions.retry}
       extra={

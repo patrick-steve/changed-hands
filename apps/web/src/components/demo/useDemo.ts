@@ -156,6 +156,11 @@ function rowsFrom(results: PayResult[]): LedgerRow[] {
   });
 }
 
+/** A refusal because the name was re-registered since it was pinned (the only kind override accepts). */
+export function isChangedHands(r: PayResult): boolean {
+  return r.current.version !== r.pin.version;
+}
+
 function loadPersisted(): Persisted | null {
   try {
     const raw = localStorage.getItem(STORE);
@@ -340,8 +345,9 @@ export function useDemo() {
     [run],
   );
 
+  /** Pay the new owner. `test`: the revoke beat's "ask the agent to pay someone new" framing. */
   const override = useCallback(
-    (msgId: string) =>
+    (msgId: string, test = false) =>
       run("override", async () => {
         const r = await api.override(stRef.current.name);
         dispatch({ t: "msg", msg: { id: uid(), role: "override", result: r } });
@@ -351,9 +357,14 @@ export function useDemo() {
         dispatch({
           t: "resolve",
           msgId,
-          text: r.verdict === "paid" ? "You approved paying the new owner." : "You approved it, but the agent still refused. See below.",
+          text:
+            r.verdict === "paid"
+              ? "You approved paying the new owner."
+              : test
+                ? "The agent tried to pay the new owner, someone new, and refused. See below."
+                : "You approved it, but the agent still refused. See below.",
         });
-      }),
+      }, `${test ? "test:" : ""}${msgId}`),
     [run],
   );
 
@@ -376,12 +387,16 @@ export function useDemo() {
     if (!f) return;
     if (f.action === "take") return void take();
     if (f.action === "revoke") return void revoke();
+    if (f.action === "override" && f.text) {
+      const test = f.text.startsWith("test:");
+      return void override(test ? f.text.slice(5) : f.text, test);
+    }
     if (f.text) {
-      const step = f.action === "chat" || f.action === "override" || f.action === "session" ? undefined : f.action;
+      const step = f.action === "chat" || f.action === "session" || f.action === "override" ? undefined : f.action;
       // The visitor's message is already in the transcript; resend without echoing it again.
       return void ask(f.text, step, false);
     }
-  }, [ask, take, revoke]);
+  }, [ask, take, revoke, override]);
 
   const setWatching = useCallback((on: boolean) => dispatch({ t: "watch", on }), []);
   const dismissFailure = useCallback(() => dispatch({ t: "fail", failure: null }), []);
@@ -391,11 +406,16 @@ export function useDemo() {
     return null;
   }, [st.done]);
 
-  /** The newest refusal still waiting for Pay new owner / Cancel, if any. */
+  /**
+   * The newest changed-hands refusal still waiting for Pay new owner / Cancel, if any. Other refusals
+   * (invalid name, pin not recordable) can't be overridden: /api/override answers 409 for them.
+   */
   const openRefusalId = useMemo(() => {
     let id: string | null = null;
     for (const m of st.messages) {
-      if (m.role === "agent" && m.results.some((r) => r.verdict === "refused")) id = st.resolved[m.id] ? null : m.id;
+      if (m.role !== "agent") continue;
+      const last = m.results[m.results.length - 1];
+      if (last && last.verdict === "refused") id = isChangedHands(last) && !st.resolved[m.id] ? m.id : null;
     }
     return id;
   }, [st.messages, st.resolved]);
