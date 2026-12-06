@@ -19,9 +19,9 @@ function MockBadge() {
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-sm border border-warn bg-warn-tint px-2 py-1 font-mono text-[12px] font-medium text-warn"
-      title={mode === "local" ? "In-browser mock (dev only): the API routes are not running." : "The API is serving mock data: hashes are not real."}
+      title="The API is serving mock data: hashes are not real."
     >
-      MOCK DATA{mode === "local" ? " · local" : ""}
+      MOCK DATA
     </span>
   );
 }

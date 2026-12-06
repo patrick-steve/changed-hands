@@ -361,7 +361,7 @@ export function useDemo() {
             r.verdict === "paid"
               ? "You approved paying the new owner."
               : test
-                ? "The agent tried to pay the new owner, someone new, and refused. See below."
+                ? "Asked to pay someone new, the agent refused. Without the role it can't pin, so it can't pay."
                 : "You approved it, but the agent still refused. See below.",
         });
       }, `${test ? "test:" : ""}${msgId}`),
