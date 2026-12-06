@@ -146,7 +146,8 @@ function rowsFrom(results: PayResult[]): LedgerRow[] {
       amount,
       name: r.current.name,
       to,
-      txHash: r.governance.txHash,
+      // One payment, one hash: when paid, the ledger shows the same payment tx as the chat.
+      txHash: r.payment?.txHash ?? r.governance.txHash,
       reason: r.governance.reason,
       at: Date.now(),
     };
