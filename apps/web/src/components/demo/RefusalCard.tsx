@@ -23,6 +23,8 @@ export interface RefusalCardProps {
   /** Bloxchain governed account outcome. Omit to hide the row (CLAIMS.M4). */
   governance?: { status: "allowed" | "rejected"; txHash: Hex; reason?: string };
   governanceLabel?: string;
+  /** Shown in the governance row when there was no on-chain attempt (governance omitted). */
+  governanceNote?: string;
   explorer?: string;
   /** Show the Pay new owner / Cancel actions. Off for a static hero. */
   actions?: boolean;
@@ -42,6 +44,7 @@ export function RefusalCard({
   reRegistrationTx,
   governance,
   governanceLabel = "Governed account",
+  governanceNote,
   explorer = SEPOLIA,
   actions = false,
   onOverride,
@@ -66,6 +69,11 @@ export function RefusalCard({
         {reRegistrationTx && (
           <Row term="Re-registered in">
             <ChainLink value={reRegistrationTx} explorer={explorer} />
+          </Row>
+        )}
+        {!governance && governanceNote && (
+          <Row term={governanceLabel}>
+            <span className="text-[15px] text-muted">{governanceNote}</span>
           </Row>
         )}
         {governance && (

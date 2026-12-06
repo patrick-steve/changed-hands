@@ -136,6 +136,8 @@ function reducer(st: State, ev: Ev): State {
 
 function rowsFrom(results: PayResult[]): LedgerRow[] {
   return results.flatMap((r) => {
+    // No governance: the guard refused before any on-chain attempt, so there is nothing to ledger.
+    if (!r.governance) return [];
     const to = r.payment?.to ?? r.current.resolvedAddress;
     const amount = r.payment?.amount ?? "5";
     const row: LedgerRow = {
@@ -345,7 +347,12 @@ export function useDemo() {
         dispatch({ t: "msg", msg: { id: uid(), role: "override", result: r } });
         dispatch({ t: "ledger", rows: rowsFrom([r]) });
         dispatch({ t: "state", s: r.current });
-        dispatch({ t: "resolve", msgId, text: "You approved paying the new owner." });
+        // Fails closed after revoke: the approval can still be refused if the new pin can't be recorded.
+        dispatch({
+          t: "resolve",
+          msgId,
+          text: r.verdict === "paid" ? "You approved paying the new owner." : "You approved it, but the agent still refused. See below.",
+        });
       }),
     [run],
   );
@@ -384,6 +391,15 @@ export function useDemo() {
     return null;
   }, [st.done]);
 
+  /** The newest refusal still waiting for Pay new owner / Cancel, if any. */
+  const openRefusalId = useMemo(() => {
+    let id: string | null = null;
+    for (const m of st.messages) {
+      if (m.role === "agent" && m.results.some((r) => r.verdict === "refused")) id = st.resolved[m.id] ? null : m.id;
+    }
+    return id;
+  }, [st.messages, st.resolved]);
+
   const ownerLabel = useCallback(
     (addr?: string) => {
       if (!addr) return "";
@@ -395,6 +411,7 @@ export function useDemo() {
   return {
     ...st,
     current,
+    openRefusalId,
     ownerLabel,
     actions: { boot, ask, payDirect, take, override, cancel, revoke, retry, setWatching, dismissFailure },
   };

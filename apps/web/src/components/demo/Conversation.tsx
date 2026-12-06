@@ -94,7 +94,7 @@ function PaidReceipt({ r, demo }: { r: PayResult; demo: Demo }) {
         </p>
         {r.payment && <ChainLink value={r.payment.txHash} label="payment tx" className="ml-auto" />}
       </div>
-      {r.governance.approvalTx && (
+      {r.governance?.approvalTx && (
         <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-ink">
           You approved {demo.ownerLabel(r.pin.owner)} once <span aria-hidden className="text-muted">·</span>
           <ChainLink value={r.governance.approvalTx} label="approval tx" />
@@ -129,6 +129,7 @@ function Result({ r, msgId, demo, latestRefusal }: { r: PayResult; msgId: string
       current={{ label: demo.ownerLabel(r.current.owner), address: r.current.owner, version: r.current.version }}
       reRegistrationTx={r.reRegistrationTx}
       governance={r.governance}
+      governanceNote={r.governance ? undefined : "No on-chain attempt. The guard refused before signing."}
       actions={latestRefusal}
       onOverride={() => demo.actions.override(msgId)}
       onCancel={() => demo.actions.cancel(msgId)}
@@ -187,8 +188,14 @@ function MessageView({ m, demo, latestRefusalId }: { m: Msg; demo: Demo; latestR
       return (
         <div className="ch-msg-in max-w-[40rem]">
           <Speaker who="Agent" />
-          <p className="mb-3 text-[16px] text-ink">{m.result.reason}</p>
-          <PaidReceipt r={m.result} demo={demo} />
+          {m.result.verdict === "paid" ? (
+            <>
+              <p className="mb-3 text-[16px] text-ink">{m.result.reason}</p>
+              <PaidReceipt r={m.result} demo={demo} />
+            </>
+          ) : (
+            <Result r={m.result} msgId={m.id} demo={demo} latestRefusal={false} />
+          )}
         </div>
       );
     case "cancel":
@@ -398,11 +405,8 @@ export function Conversation({ demo }: { demo: Demo }) {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [count, demo.busy?.action]);
 
-  let latestRefusalId: string | null = null;
-  for (const m of demo.messages) {
-    // Only the newest refusal offers Pay new owner / Cancel; older ones read "Still refused".
-    if (m.role === "agent" && m.results.some((r) => r.verdict === "refused")) latestRefusalId = demo.resolved[m.id] ? null : m.id;
-  }
+  // Only the newest open refusal offers Pay new owner / Cancel; older ones read "Still refused".
+  const latestRefusalId = demo.openRefusalId;
 
   return (
     <div className="flex flex-col gap-5">
