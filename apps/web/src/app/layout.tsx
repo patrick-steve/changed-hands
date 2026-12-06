@@ -18,16 +18,28 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+// Absolute URLs for the share image: the deploy's own URL when there is one.
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  title: "Changed Hands: a payment guard for AI agents that pay ENS names",
+  metadataBase: new URL(SITE_URL),
+  title: "Soter: a payment guard for AI agents that pay ENS names",
   description:
-    "75 ENS names change hands every day. Changed Hands stops your agent from paying the new owner by accident and asks you first.",
+    "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
+  applicationName: "Soter",
   openGraph: {
-    title: "Changed Hands",
-    description: "Names change hands. Your agent notices.",
+    title: "Soter. Names change hands. Your agent notices.",
+    description: "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
+    siteName: "Soter",
     type: "website",
   },
-  twitter: { card: "summary_large_image" },
+  twitter: {
+    card: "summary_large_image",
+    title: "Soter. Names change hands. Your agent notices.",
+    description: "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
+  },
 };
 
 export const viewport: Viewport = {

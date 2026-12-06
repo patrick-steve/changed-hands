@@ -20,7 +20,7 @@ export function Hero() {
             </p>
             <h1 id="hero-h">Names change hands. Your agent notices.</h1>
             <p className="hero__lead">
-              Every day about 75 expired ENS names are re-registered by someone new. Changed Hands remembers who
+              Every day about 75 expired ENS names are re-registered by someone new. Soter remembers who
               your agent paid, checks the name before every payment, and refuses, then asks you, if it changed
               hands.
             </p>

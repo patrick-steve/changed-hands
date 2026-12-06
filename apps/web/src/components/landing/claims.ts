@@ -46,7 +46,7 @@ export const CLAIMS = {
     /** What is real without N2 (Pass 2.2): the live mainnet history check (GET /api/check). */
     fallbackTitle: "Look up any name",
     fallback:
-      "Type any .eth name and Changed Hands reads its history from mainnet: did it change hands, from whom, and in which transaction.",
+      "Type any .eth name and Soter reads its history from mainnet: did it change hands, from whom, and in which transaction.",
     fallbackPrimitive: "mainnet registration history",
   },
 } as const;

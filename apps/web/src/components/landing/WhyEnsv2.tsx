@@ -44,7 +44,7 @@ export function WhyEnsv2() {
             </table>
             <p className="lp-ensv2__note">
               Resolving to the same address isn&apos;t proof. After a takeover a name can keep pointing at the old
-              address until the new owner changes it. Changed Hands checks who owns the name, not just where it points.
+              address until the new owner changes it. Soter checks who owns the name, not just where it points.
             </p>
             {CLAIMS.M3.live && (
               <p className="lp-ensv2__note">
@@ -54,7 +54,7 @@ export function WhyEnsv2() {
               </p>
             )}
             <p className="lp-ensv2__foot">
-              Names still arriving from ENSv1 have no counter yet. For those, Changed Hands reads their v1 history: did
+              Names still arriving from ENSv1 have no counter yet. For those, Soter reads their v1 history: did
               the old registration expire, and is the new owner someone else?
             </p>
           </div>
