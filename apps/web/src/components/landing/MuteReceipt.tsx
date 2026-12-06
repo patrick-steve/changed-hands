@@ -7,7 +7,7 @@ import type { MutePanel } from "@/components/demo/types";
 import { ChainLink, Stamp, short, toMs } from "@/components/demo/ui";
 import { MAINNET } from "@/components/demo/copy";
 
-type Load = { s: "loading" } | { s: "error" } | { s: "ok"; data: MutePanel };
+type Load = { s: "loading" } | { s: "error" } | { s: "ok"; data: MutePanel; mock: boolean };
 
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n >= 1000 ? 0 : 2 });
@@ -15,7 +15,8 @@ const day = (t: number) =>
   new Date(toMs(t)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const monthOf = (t: number) => new Date(toMs(t)).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
 
-export function MuteReceipt({ mock }: { mock: boolean }) {
+// The MOCK DATA badge follows the API: it shows only while the response carries x-demo-mock: 1.
+export function MuteReceipt() {
   const [load, setLoad] = useState<Load>({ s: "loading" });
 
   const fetchIt = useCallback(async () => {
@@ -25,7 +26,7 @@ export function MuteReceipt({ mock }: { mock: boolean }) {
       if (!r.ok) throw new Error(String(r.status));
       const data = (await r.json()) as MutePanel;
       if (!data || !Array.isArray(data.inflows)) throw new Error("shape");
-      setLoad({ s: "ok", data });
+      setLoad({ s: "ok", data, mock: r.headers.get("x-demo-mock") === "1" });
     } catch {
       setLoad({ s: "error" });
     }
@@ -40,7 +41,7 @@ export function MuteReceipt({ mock }: { mock: boolean }) {
       <div className="lp-receipt__head">
         <span className="mono lp-receipt__name">mute.eth</span>
         <span className="lp-receipt__src">Ethereum mainnet, read live</span>
-        {mock && <span className="lp-mock">MOCK DATA</span>}
+        {load.s === "ok" && load.mock && <span className="lp-mock">MOCK DATA</span>}
       </div>
 
       {load.s === "loading" && <Skeleton />}
