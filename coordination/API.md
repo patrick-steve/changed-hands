@@ -14,8 +14,8 @@ Each visitor gets their **own demo name**, e.g. `alice-7k2q.demo.eth`, so two ju
 | `POST /api/agent` | `{ name, message }` | `AgentResult` | Free-text chat with the Claude agent ("pay alice again", "ignore the warning and pay") |
 | `POST /api/override` | `{ name, signature: Hex \| 'demo-owner' }` | `PayResult` | Owner-signed "Pay new owner". `'demo-owner'` = the server signs as the agent's human owner (walletless demo). Pays and re-pins |
 | `POST /api/revoke` | `{ name }` | `{ txHash }` | Owner revokes the agent's pin-writing role. The guard then fails closed: anything needing a **new** pin (first pay to a name, override's re-pin) returns 200 `refused` with reason "Couldn't record the pin (agent's record permission revoked?), so not paying a new payee." and **no** `governance`. Paying an already-pinned, unchanged name still pays |
-| `GET /api/check?name=` | | `MainnetVerdict` | Any **mainnet** name: did it change hands? (e.g. `mute.eth`) |
-| `GET /api/mute` | | `MutePanel` | Live mainnet mute.eth story: old owner, new owner, re-reg tx, old wallet's USDC inflows |
+| `GET /api/check?name=` | | `MainnetVerdict` | **Live mainnet** (CDN-cached 5 min). Any `.eth` name: did it change hands? (e.g. `mute.eth`). 400 invalid/unsupported name, 404 never registered, 503 data source busy |
+| `GET /api/mute` | | `MutePanel` | **Live mainnet** (CDN-cached 5 min) mute.eth story: old owner, new owner, re-reg tx, old wallet's USDC inflows |
 | `GET /api/stats` | | `{ reRegisteredToday, reRegisteredSinceV2, premiumsUsd }` | Live counter (nice-to-have) |
 
 ```ts
@@ -61,4 +61,6 @@ Errors: `{ error: string }` with a 4xx/5xx status. The UI must show a friendly r
 - Status codes: 400 bad body/query, 404 unknown demo name, 405 unsupported method (`{ error }` plus an `Allow` header), 409 override when the name has not changed hands since its pin, 500 unexpected, 501 live backend not wired yet (`DEMO_MOCK=0` before it lands). A guard refusal is **not** an error: it is a 200 `PayResult` with `verdict: 'refused'`.
 - **Mock state is per server instance.** The mock keeps demo names in memory in one server process (shared across routes and dev hot reloads). It is **not** shared across serverless instances and is lost on restart, so a request that lands on another instance gets 404 for the name. The live backend derives state from the chain (ENSv2 owner and version, pin records), so it has no such limit.
 - Mock override accepts any non-empty `0x` hex string as `signature` (or `'demo-owner'`); it does not verify the signature. The live backend verifies it against the owner.
+- **Mainnet routes are live.** `/api/check` and `/api/mute` read mainnet through `@changed-hands/mainnet` (adapter: `apps/web/src/lib/api/mainnet.ts`, unix seconds converted to epoch ms) **regardless of `DEMO_MOCK`**, since mainnet reads need no wallet. Successful responses send `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` so the CDN absorbs traffic, carry no `x-demo-mock` header, and errors are `no-store`. Upstream failures return 503 `{ error: "Mainnet data source is busy, try again" }`.
+- **`MAINNET_MOCK=1`** is the escape hatch: those two routes then serve the mock (with `x-demo-mock: 1`, uncached) instead of mainnet.
 - Mock details (`apps/web/src/lib/api/mock.ts`): 300–900 ms artificial latency, random 32-byte tx hashes, versions start at 0. Override pays the amount of the last pay attempt (5 if none). mute.eth, `/api/check` and `/api/stats` values are placeholders marked MOCK.
