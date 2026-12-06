@@ -3,7 +3,7 @@ import { normalize } from 'viem/ens';
 import { getBensDomain, getEthUsd, getTokenMint, type Mint } from './blockscout';
 import { guarded } from './boundary';
 import { cached } from './cache';
-import { getClient, getRegistryState, getV1Expiry, getV1Owner, STATUS } from './chain';
+import { getReceiptClients, getRegistryState, getV1Expiry, getV1Owner, STATUS } from './chain';
 import { CACHE_TTL_MS, ETH_REGISTRAR_V2, ETH_REGISTRY_V2, GRAVEYARD, MIGRATION_CONTROLLER, NAME_WRAPPER_V1 } from './constants';
 import { type Hex, InvalidNameError, type MainnetVerdict, NameNotFoundError, UnsupportedNameError } from './types';
 
@@ -52,18 +52,19 @@ interface Registration {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Receipt with up to 3 attempts, ~400 ms apart. Public nodes intermittently
- * answer null for a mined tx, which viem reports as TransactionReceiptNotFoundError
- * and does not retry on its own.
+ * Receipt from the primary RPC, then each fallback provider. Public nodes
+ * intermittently answer null for a mined tx, which viem reports as
+ * TransactionReceiptNotFoundError and does not retry on its own.
  */
 async function getReceipt(hash: Hex) {
   let last: unknown;
-  for (let i = 0; i < 3; i++) {
+  const clients = getReceiptClients();
+  for (let i = 0; i < clients.length + 1; i++) {
     try {
-      return await getClient().getTransactionReceipt({ hash });
+      return await clients[i % clients.length].getTransactionReceipt({ hash });
     } catch (e) {
       last = e;
-      if (i < 2) await sleep(400);
+      if (i < clients.length) await sleep(250);
     }
   }
   throw last;

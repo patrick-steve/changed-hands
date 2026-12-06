@@ -1,6 +1,6 @@
 import { createPublicClient, hexToBigInt, http, labelhash, namehash, parseAbi, zeroAddress, type PublicClient } from 'viem';
 import { mainnet } from 'viem/chains';
-import { BASE_REGISTRAR_V1, DEFAULT_RPC_URL, ENS_REGISTRY_V1, ETH_REGISTRY_V2, NAME_WRAPPER_V1, REQUEST_TIMEOUT_MS } from './constants';
+import { BASE_REGISTRAR_V1, DEFAULT_RPC_URL, RECEIPT_FALLBACK_RPC_URLS, ENS_REGISTRY_V1, ETH_REGISTRY_V2, NAME_WRAPPER_V1, REQUEST_TIMEOUT_MS } from './constants';
 import type { Hex } from './types';
 
 let client: PublicClient | undefined;
@@ -17,6 +17,26 @@ export function getClient(): PublicClient {
     clientUrl = url;
   }
   return client;
+}
+
+const receiptClients = new Map<string, PublicClient>();
+
+/**
+ * Clients to ask for a receipt, primary first. Public nodes intermittently
+ * answer null for an old mined tx (seen from Vercel), so a second provider
+ * gets a turn before we give up.
+ */
+export function getReceiptClients(): PublicClient[] {
+  const primary = process.env.MAINNET_RPC_URL || DEFAULT_RPC_URL;
+  const rest = RECEIPT_FALLBACK_RPC_URLS.filter((u) => u !== primary).map((u) => {
+    let c = receiptClients.get(u);
+    if (!c) {
+      c = createPublicClient({ chain: mainnet, transport: http(u, { timeout: REQUEST_TIMEOUT_MS, retryCount: 0 }) }) as PublicClient;
+      receiptClients.set(u, c);
+    }
+    return c;
+  });
+  return [getClient(), ...rest];
 }
 
 const registryAbi = parseAbi(['function owner(bytes32 node) view returns (address)']);
