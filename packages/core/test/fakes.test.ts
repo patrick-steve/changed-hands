@@ -82,8 +82,9 @@ describe('FakePayer', () => {
 
   it('accepts an initial allowlist', async () => {
     const payer = new FakePayer({ allowlist: [ALICE] });
-    expect(payer.isAllowed(ALICE)).toBe(true);
-    expect(payer.isAllowed(BOB)).toBe(false);
+    expect(await payer.isAllowed(ALICE)).toBe(true);
+    expect(await payer.isAllowed(BOB)).toBe(false);
+    expect(payer.allowlisted(BOB)).toBe(false);
   });
 
   it('records every call in order', async () => {

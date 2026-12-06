@@ -75,7 +75,7 @@ export class FakeNameReader implements NameReader {
 export type FakePayerCall = { method: 'pay'; to: Hex; amount: string; outcome: PayOutcome } | { method: 'allow'; to: Hex };
 
 /**
- * Governed account with an allowlist: pays allowlisted payees ("COMPLETED") and
+ * Governed account with one global allowlist (like PayeeGate.pinned[to]): pays allowlisted payees ("COMPLETED") and
  * rejects everyone else ("TargetNotWhitelisted"), recording every call.
  * `misbehave = 'always-allow'` simulates a broken account, to test the guard's invariant check.
  */
@@ -93,8 +93,13 @@ export class FakePayer implements Payer {
     for (const a of opts.allowlist ?? []) this.allowlist.add(a.toLowerCase());
   }
 
-  isAllowed(to: Hex): boolean {
+  /** Synchronous allowlist check, for test assertions. */
+  allowlisted(to: Hex): boolean {
     return this.allowlist.has(to.toLowerCase());
+  }
+
+  async isAllowed(to: Hex): Promise<boolean> {
+    return this.allowlisted(to);
   }
 
   get payCalls(): Extract<FakePayerCall, { method: 'pay' }>[] {
@@ -113,7 +118,7 @@ export class FakePayer implements Payer {
   }
 
   async pay(to: Hex, amount: string): Promise<PayOutcome> {
-    const allowed = this.misbehave === 'always-allow' || this.isAllowed(to);
+    const allowed = this.misbehave === 'always-allow' || this.allowlisted(to);
     const outcome: PayOutcome = allowed
       ? { status: 'allowed', txHash: fakeTxHash('pay', ++this.txCount), account: this.account, reason: 'COMPLETED' }
       : { status: 'rejected', txHash: fakeTxHash('reject', ++this.txCount), account: this.account, reason: 'TargetNotWhitelisted' };

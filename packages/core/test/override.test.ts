@@ -33,7 +33,7 @@ async function expectRejectedWithoutPaying(s: ReturnType<typeof setup>, p: Promi
   expect((err as Error).message).toMatch(match);
   expect(s.payer.calls.length).toBe(before); // no allow, no pay
   expect(s.store.writes.length).toBe(writes); // no re-pin
-  expect(s.payer.isAllowed(BOB)).toBe(false);
+  expect(s.payer.allowlisted(BOB)).toBe(false);
 }
 
 describe('overrideMessage', () => {

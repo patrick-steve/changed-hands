@@ -73,7 +73,7 @@ export class Guard {
         if (!opts.confirmTransfer) return { ...base, verdict: 'warn' };
         return this.pinAndPay(base, key, current, amount, nowSec);
       case 'refuse':
-        return this.refuse(base, key, current, pin, decision, amount);
+        return this.refuse(base, key, current, decision, amount);
     }
   }
 
@@ -167,19 +167,20 @@ export class Guard {
     base: Base,
     key: string,
     current: NameSnapshot,
-    pin: Pin | null,
     decision: Extract<Decision, { kind: 'refuse' }>,
     amount: string,
   ): Promise<SafePayResult> {
     const target = current.resolvedAddress;
-    const skip =
-      !this.attemptOnRefuse ||
-      !target ||
-      // The pinned address is legitimately on the allowlist, so an "attempt" to it
-      // would really pay. E.g. a lapsed name that still resolves to the old owner.
-      sameAddress(target, pin?.resolvedAddress);
-    if (skip) return { ...base, verdict: 'refused' };
+    if (!this.attemptOnRefuse) return { ...base, verdict: 'refused', attemptSkipped: 'attempt skipped: attemptOnRefuse is off' };
+    if (!target) return { ...base, verdict: 'refused', attemptSkipped: 'attempt skipped: no resolved address' };
+    // The allowlist is global, not per name. If the payee is already on it (the
+    // pinned owner of this name, or of any other name, e.g. a dropcatcher who was
+    // paid once via mal.demo.eth), the "attempt" would really move funds. Skip it.
+    if (await this.payer.isAllowed(target)) {
+      return { ...base, verdict: 'refused', attemptSkipped: 'attempt skipped: payee already whitelisted for another name' };
+    }
 
+    // Last-resort detector: the account must reject a payee we just saw is not allowlisted.
     const outcome = await this.payer.pay(target, amount);
     if (outcome.status === 'allowed') {
       throw new GuardInvariantError(

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FakeNameReader, FakePayer, InMemoryPinStore } from '../src/fakes';
 import { Guard, GuardInvariantError } from '../src/guard';
 import type { Hex, PinStore } from '../src/types';
-import { ALICE, ALICE_HOT, BOB, NAME, NOW, pinOf, snapshot } from './helpers';
+import { ALICE, ALICE_HOT, BOB, MALLORY, NAME, NOW, pinOf, snapshot } from './helpers';
 
 const RE_REG_TX = '0x7e7e000000000000000000000000000000000000000000000000000000000002' as Hex;
 
@@ -53,6 +53,7 @@ describe('Guard: first payment (pin)', () => {
       payer: {
         allow: async (to) => (order.push('allow'), payer.allow(to)),
         pay: async (to, a) => (order.push('pay'), payer.pay(to, a)),
+        isAllowed: async (to) => payer.isAllowed(to),
       },
       clock: () => NOW,
     });
@@ -169,7 +170,7 @@ describe('Guard: the full story (pin → take → refuse)', () => {
       [ALICE, 'allowed'],
       [BOB, 'rejected'],
     ]);
-    expect(payer.isAllowed(BOB)).toBe(false);
+    expect(payer.allowlisted(BOB)).toBe(false);
     expect(store.writes).toHaveLength(1);
   });
 
@@ -201,6 +202,7 @@ describe('Guard: the full story (pin → take → refuse)', () => {
     const r = await guard.safePay(NAME, '5');
     expect(r.verdict).toBe('refused');
     expect(r.governance).toBeUndefined();
+    expect(r.attemptSkipped).toBe('attempt skipped: attemptOnRefuse is off');
     expect(payer.calls).toHaveLength(2); // only the first allow + pay
   });
 });
@@ -214,6 +216,7 @@ describe('Guard: other refusals', () => {
     expect(r.decision).toMatchObject({ kind: 'refuse', code: 'NO_ADDRESS' });
     expect(r.verdict).toBe('refused');
     expect(r.governance).toBeUndefined();
+    expect(r.attemptSkipped).toBe('attempt skipped: no resolved address');
     expect(payer.calls).toHaveLength(2);
   });
 
@@ -244,7 +247,27 @@ describe('Guard: other refusals', () => {
     expect(r.decision).toMatchObject({ kind: 'refuse', code: 'EXPIRED' });
     expect(r.verdict).toBe('refused');
     expect(r.governance).toBeUndefined();
+    expect(r.attemptSkipped).toBe('attempt skipped: payee already whitelisted for another name');
     expect(payer.payCalls).toHaveLength(1);
+  });
+
+  it('dropcatch to an address allowlisted via ANOTHER name: refuses and never submits the attempt (no funds move)', async () => {
+    // The allowlist is global. Mallory gets paid once via mal.demo.eth, then
+    // dropcatches alice and points it at the same address.
+    const { guard, reader, payer } = setup();
+    reader.set(snapshot({ name: 'mal.demo.eth', owner: MALLORY, resolvedAddress: MALLORY }));
+    expect((await guard.safePay('mal.demo.eth', '1')).verdict).toBe('paid');
+    await guard.safePay(NAME, '5');
+    reader.update(NAME, { owner: MALLORY, resolvedAddress: MALLORY, version: 2n });
+
+    const r = await guard.safePay(NAME, '5');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'VERSION_CHANGED' });
+    expect(r.verdict).toBe('refused');
+    expect(r.governance).toBeUndefined();
+    expect(r.payment).toBeUndefined();
+    expect(r.attemptSkipped).toBe('attempt skipped: payee already whitelisted for another name');
+    // Exactly one payment ever reached Mallory: the legitimate one for mal.demo.eth.
+    expect(payer.payCalls.filter((c) => c.to === MALLORY).map((c) => c.amount)).toEqual(['1']);
   });
 
   it('a refusal never writes a pin', async () => {
@@ -295,6 +318,6 @@ describe('Guard: transfer (warn)', () => {
     take(reader);
     const r = await guard.safePay(NAME, '5', { confirmTransfer: true });
     expect(r.verdict).toBe('refused');
-    expect(payer.isAllowed(BOB)).toBe(false);
+    expect(payer.allowlisted(BOB)).toBe(false);
   });
 });

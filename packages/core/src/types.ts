@@ -62,6 +62,11 @@ export interface Payer {
   pay(to: Hex, amount: string): Promise<PayOutcome>;
   /** Add the pinned owner's address to the allowlist. */
   allow(to: Hex): Promise<{ txHash?: Hex }>;
+  /**
+   * Whether `to` is on the allowlist. The allowlist is global (one per governed
+   * account, e.g. PayeeGate.pinned[to]), not per name.
+   */
+  isAllowed(to: Hex): Promise<boolean>;
 }
 
 /** Collapsed outcome for UIs: maps 1:1 onto the demo API's `Verdict`. */
@@ -81,10 +86,11 @@ export interface SafePayResult {
   payment?: { txHash: Hex; amount: string; to: Hex };
   /**
    * The governed account's on-chain outcome. Absent when no on-chain call was made:
-   * a transfer warning without confirmation, a refusal with no resolved address,
-   * or a refusal with attemptOnRefuse disabled.
+   * a transfer warning without confirmation, or a refusal whose attempt was skipped.
    */
   governance?: PayOutcome;
+  /** Why a refusal was not submitted to the governed account, e.g. "attempt skipped: no resolved address". */
+  attemptSkipped?: string;
   /** Present when the guard tried to write a pin during this call. */
   pinWrite?: { txHash?: Hex; failed?: boolean; error?: string };
   /** Present when the guard added an address to the allowlist during this call. */
