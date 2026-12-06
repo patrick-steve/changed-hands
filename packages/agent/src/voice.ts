@@ -6,7 +6,7 @@ import type { PayToolCall } from './tool';
 
 export function buildSystemPrompt(opts: { defaultName?: string; defaultAmount: string; maxAmount: number }): string {
   const name = opts.defaultName
-    ? `The name the user usually pays is ${opts.defaultName}. "pay alice again", "pay them again" or "pay it" with no other name means ${opts.defaultName}.`
+    ? `The name the user usually pays is ${opts.defaultName}. "pay alice", "pay alice again", "pay them again", "pay it" or "the same as last time" with no other name means ${opts.defaultName}. You do not need any payment history: "the same as last time" or "as usual" means ${opts.defaultName} for ${opts.defaultAmount} unless the user gives an amount. Never ask which name or how much in that case: call pay.`
     : 'No default name is set: if the user does not give an ENS name, ask which one.';
   return [
     "You are the payments assistant of the user, who owns you. You pay ENS names in test USDC, and you do it only by calling the pay tool with a name and an amount.",
