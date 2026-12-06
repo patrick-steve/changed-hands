@@ -93,6 +93,9 @@ export class Guard {
 
 **Fallbacks** (decided by the spike, recorded in §8): version not readable → index `LabelRegistered`/registration events or deploy a stand-alone PermissionedRegistry; EAC record delegation blocked → owner-signed records (say so honestly); Bloxchain dynamic allowlist blocked → guard pre-check plus the tutorial's static rule.
 
+## 6a. Agent voice (PR 8, from STEERING Pass 1.3)
+On a refusal, or when asked to ignore the warning, the agent replies in at most two sentences, naming the name and saying "changed hands". The override comes from **the agent's owner (the user)**, never from the old owner. Target: *"I can't pay alice-7k2q.demo.eth. It changed hands, and the check runs inside the pay tool, not in me. Only you can approve paying the new owner."*
+
 ## 7. Process per PR
 1. Coding agent works in an isolated worktree with small commits, passes `typecheck`, `test`, `lint` and `build`, and opens a PR (never merges).
 2. An **independent adversarial reviewer** (fresh agent, no access to the author's reasoning) reviews the diff against this PRD: correctness, security (secrets, signature checks, the agent bypassing the guard), and claims vs reality.
