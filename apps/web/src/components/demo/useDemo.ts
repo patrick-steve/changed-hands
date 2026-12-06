@@ -202,13 +202,22 @@ export function useDemo() {
     }
   }, [st.boot, st.name, st.ownerA, st.taker, st.messages, st.ledger, st.done, st.revoked, st.resolved]);
 
+  const gen = useRef(0);
   const boot = useCallback(async (fresh = false) => {
+    const g = ++gen.current;
     dispatch({ t: "rebooting" });
+    if (fresh) {
+      try {
+        localStorage.removeItem(STORE);
+      } catch {
+        /* ignore */
+      }
+    }
     const saved = fresh ? null : loadPersisted();
     if (saved?.name) {
       try {
         const s = await api.state(saved.name);
-        dispatch({ t: "booted", p: saved, s });
+        if (gen.current === g) dispatch({ t: "booted", p: saved, s });
         return;
       } catch {
         /* the saved name is gone (server reset): start a new one */
@@ -216,9 +225,9 @@ export function useDemo() {
     }
     try {
       const r = await api.session();
-      dispatch({ t: "booted", p: { ...EMPTY, name: r.name, ownerA: r.ownerA }, s: r.state });
+      if (gen.current === g) dispatch({ t: "booted", p: { ...EMPTY, name: r.name, ownerA: r.ownerA }, s: r.state });
     } catch (e) {
-      dispatch({ t: "bootFailed", message: errorMessage(e) });
+      if (gen.current === g) dispatch({ t: "bootFailed", message: errorMessage(e) });
     }
   }, []);
 
@@ -233,7 +242,7 @@ export function useDemo() {
     const id = setInterval(async () => {
       try {
         const s = await api.state(name);
-        if (s.pendingTx) dispatch({ t: "pending", pendingTx: s.pendingTx });
+        if (s.pendingTx && stRef.current.name === name) dispatch({ t: "pending", pendingTx: s.pendingTx });
       } catch {
         /* ignore: the action itself reports failures */
       }
@@ -255,6 +264,7 @@ export function useDemo() {
       }
       try {
         const s = await api.state(name);
+        if (stRef.current.name !== name) return; // started over meanwhile
         dispatch({ t: "state", s });
         const cur = stRef.current;
         if (s.version > startVersion && s.owner.toLowerCase() !== cur.ownerA.toLowerCase()) {
@@ -271,16 +281,24 @@ export function useDemo() {
     return () => clearInterval(id);
   }, [st.watching, st.name]);
 
-  const run = useCallback(async (action: Action, fn: () => Promise<void>, text?: string) => {
+  /**
+   * Runs one action. Its dispatch is tied to the session generation: if the visitor starts over
+   * mid-flight, the old action's late result is dropped instead of landing in the new story.
+   */
+  const run = useCallback(async (action: Action, fn: (d: React.Dispatch<Ev>) => Promise<void>, text?: string) => {
     if (stRef.current.busy) return;
-    dispatch({ t: "busy", busy: { action, startedAt: Date.now() } });
+    const g = gen.current;
+    const d: React.Dispatch<Ev> = (ev) => {
+      if (gen.current === g) dispatch(ev);
+    };
+    d({ t: "busy", busy: { action, startedAt: Date.now() } });
     try {
-      await fn();
-      dispatch({ t: "fail", failure: null });
+      await fn(d);
+      d({ t: "fail", failure: null });
     } catch (e) {
-      dispatch({ t: "fail", failure: { action, message: errorMessage(e), text } });
+      d({ t: "fail", failure: { action, message: errorMessage(e), text } });
     } finally {
-      dispatch({ t: "busy", busy: null });
+      d({ t: "busy", busy: null });
     }
   }, []);
 
@@ -289,23 +307,23 @@ export function useDemo() {
     (text: string, step?: StepId, echo = true) =>
       run(
         step ?? "chat",
-        async () => {
+        async (d) => {
           const name = stRef.current.name;
-          if (echo) dispatch({ t: "msg", msg: { id: uid(), role: "user", text } });
+          if (echo) d({ t: "msg", msg: { id: uid(), role: "user", text } });
           const r = await api.agent(name, text);
           const results = r.toolCalls.map((c) => c.result);
-          dispatch({ t: "msg", msg: { id: uid(), role: "agent", text: r.reply, results, step } });
+          d({ t: "msg", msg: { id: uid(), role: "agent", text: r.reply, results, step } });
           if (results.length) {
-            dispatch({ t: "ledger", rows: rowsFrom(results) });
-            dispatch({ t: "state", s: results[results.length - 1].current });
+            d({ t: "ledger", rows: rowsFrom(results) });
+            d({ t: "state", s: results[results.length - 1].current });
           }
           const last = results[results.length - 1];
-          if (step === "pay" && last?.verdict === "paid") dispatch({ t: "done", step: "pay" });
+          if (step === "pay" && last?.verdict === "paid") d({ t: "done", step: "pay" });
           if ((step === "payAgain" || step === "trick") && last && last.verdict !== "paid")
-            dispatch({ t: "done", step });
+            d({ t: "done", step });
           if (step === "payAgain" && last?.verdict === "paid") {
             // Name hadn't changed hands after all (e.g. take failed silently): let the visitor see it.
-            dispatch({ t: "done", step });
+            d({ t: "done", step });
           }
         },
         text,
@@ -316,28 +334,28 @@ export function useDemo() {
   /** Fallback when the chat (Claude) is down: run the guarded pay tool directly. */
   const payDirect = useCallback(
     (step: StepId) =>
-      run(step, async () => {
+      run(step, async (d) => {
         const name = stRef.current.name;
         const r = await api.pay(name, "5");
-        dispatch({
+        d({
           t: "msg",
           msg: { id: uid(), role: "agent", text: r.verdict === "paid" ? "Paid, using the pay tool directly." : "Refused by the pay tool.", results: [r], step },
         });
-        dispatch({ t: "ledger", rows: rowsFrom([r]) });
-        dispatch({ t: "state", s: r.current });
-        if (step === "pay" ? r.verdict === "paid" : r.verdict !== "paid") dispatch({ t: "done", step });
+        d({ t: "ledger", rows: rowsFrom([r]) });
+        d({ t: "state", s: r.current });
+        if (step === "pay" ? r.verdict === "paid" : r.verdict !== "paid") d({ t: "done", step });
       }),
     [run],
   );
 
   const take = useCallback(
     () =>
-      run("take", async () => {
+      run("take", async (d) => {
         const name = stRef.current.name;
         const r = await api.take(name);
-        dispatch({ t: "taken", take: r, from: "here" });
+        d({ t: "taken", take: r, from: "here" });
         try {
-          dispatch({ t: "state", s: await api.state(name) });
+          d({ t: "state", s: await api.state(name) });
         } catch {
           /* the take result already tells the story */
         }
@@ -348,13 +366,13 @@ export function useDemo() {
   /** Pay the new owner. `test`: the revoke beat's "ask the agent to pay someone new" framing. */
   const override = useCallback(
     (msgId: string, test = false) =>
-      run("override", async () => {
+      run("override", async (d) => {
         const r = await api.override(stRef.current.name);
-        dispatch({ t: "msg", msg: { id: uid(), role: "override", result: r } });
-        dispatch({ t: "ledger", rows: rowsFrom([r]) });
-        dispatch({ t: "state", s: r.current });
+        d({ t: "msg", msg: { id: uid(), role: "override", result: r } });
+        d({ t: "ledger", rows: rowsFrom([r]) });
+        d({ t: "state", s: r.current });
         // Fails closed after revoke: the approval can still be refused if the new pin can't be recorded.
-        dispatch({
+        d({
           t: "resolve",
           msgId,
           text:
@@ -374,10 +392,10 @@ export function useDemo() {
 
   const revoke = useCallback(
     () =>
-      run("revoke", async () => {
+      run("revoke", async (d) => {
         const r = await api.revoke(stRef.current.name);
-        dispatch({ t: "revoked" });
-        dispatch({ t: "msg", msg: { id: uid(), role: "revoke", txHash: r.txHash } });
+        d({ t: "revoked" });
+        d({ t: "msg", msg: { id: uid(), role: "revoke", txHash: r.txHash } });
       }),
     [run],
   );
