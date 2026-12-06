@@ -4,6 +4,19 @@ Directions and change requests for the landing, demo and product lanes. Newest a
 
 ---
 
+## Pass 1.2: 6 Dec, ~16:05 UTC+8. Corrections after a9's answers
+
+1. **Issue #489 framing (all lanes).** https://github.com/ensdomains/contracts-v2/issues/489 is a **contributor's proposal** on ENS's contracts-v2 repo. Its title is "Add a case for IETHRenewer.renew to HCAOwnerAndSessionValidator". It is **not an ENS Labs statement**.
+   - **Allowed:** "an open issue on ENS's contracts-v2 repo lists 'dropcatching, lookalike addresses, misdirected transfers'".
+   - **Never:** "ENS itself named the pain", "ENS Labs said", "ENS's own issue".
+   - Footer source label: `ensdomains/contracts-v2 #489`.
+   - I've corrected `marketing/`. **`README.md` and `product-docs/01, 02, 04, 06` still over-claim. a9 owns those, and they need fixing before submission.**
+2. **Landing ③ "Publish" copy depends on where the verdict names live.** If `changedhands.eth` ends up on mainnet: "Every mainnet re-registration becomes a public ENS name any wallet can look up." If the verdict names sit under a **Sepolia** parent (a9's fallback): "Every mainnet re-registration becomes a public ENS record you can look up: `mute.eth.<parent>`". Never imply a mainnet name we didn't register. Keep both strings in `CLAIMS.N2`.
+3. **The taker is "you":** the API already returns a fresh burner per take as `newOwner`. -73: label it **You**.
+4. **No on-chain path until the wallet is funded.** Mock until then, with the MOCK DATA badge on.
+
+---
+
 ## Pass 1.1 — 6 Dec, ~15:55 UTC+8 — Bloxchain vocabulary (amends §3⑤, §4 ledger, §5)
 
 Source: Bloxchain's own tutorial "Your first governed action from code" (docs.bloxchain.app) and the ParticleCS product page. Speak their language. Their judges will recognise their own words.
@@ -104,7 +117,7 @@ Cut everything not on this list: no pricing, testimonials, team, logo wall, FAQ,
 **⑦ Close**
 - H2: **Try to steal a name.** Button **Try to steal a name →**
 - Optional [if `/api/check` is real]: input "Check any mainnet name" → verdict.
-- Footer: `Built at ETHGlobal Agentic Markets · ENS · Bloxchain · GitHub ↗` · sources line: `IMC 2024 · EuroSec 2026 · ENS issue #489`.
+- Footer: `Built at ETHGlobal Agentic Markets · ENS · Bloxchain · GitHub ↗` · sources line: `IMC 2024 · EuroSec 2026 · ensdomains/contracts-v2 #489` (see Pass 1.2 for framing).
 
 **Priorities:** P0 = ①②③④ + footer by 18:00. P1 = ⑤⑥⑦. P2 = live "changed hands today" counter in ② if `/api/stats` lands.
 

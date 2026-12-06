@@ -26,7 +26,7 @@ Without ENS there's nothing to check, so ENS isn't decoration here: it *is* the 
 6. **ENSIP-31 payment preferences (where present):** the guard checks continuity *before* honouring a name's payment preferences.
 
 ## What ENS gets out of it
-- **A payer-side answer to its own issue #489**, which named "dropcatching, misdirected transfers" and fixed only the owner side.
+- **A payer-side complement to [contracts-v2 #489](https://github.com/ensdomains/contracts-v2/issues/489)**, an open issue that lists "dropcatching, lookalike addresses, misdirected transfers" as pains of name expiry and proposes an owner-side renewal fix.
 - **Proof that ENSv2's design pays off:** the version counter turns a long-standing weakness of paying by name into a guarantee no raw address can offer.
 - **A reason for agents to prefer names over addresses:** names now come with a continuity guarantee.
 - **A public good:** the verdict feed any wallet can query, plus a one-page `payee-continuity` record proposal to go alongside ENSIP-31.

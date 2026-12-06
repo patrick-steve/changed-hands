@@ -12,7 +12,7 @@
 | **Agent-payment SDKs and agent wallets** (x402 clients, agent kits, smart-account modules) | One misdirected agent payment is a headline and a support ticket | `safePay()` / `safeResolve()` as a default guard | Open-source SDK (adoption) plus a hosted verdict API with SLA |
 | **Wallets and transaction-screening APIs** (the Blockaid / Webacy category) | They screen addresses, not name continuity, so this risk is invisible to them | The **verdict feed**: "changed hands since X" for any name, in real time | Per-call API pricing, or an x402 pay-per-query endpoint |
 | **Teams paying contributors, vendors and payroll to ENS names** (DAOs, crypto payroll tools) | Recurring payments to names that silently change owner | A continuity check in their payout flow | Per-seat or per-payout pricing through payroll partners |
-| **ENS DAO** | Its own issue #489; trust in "pay a name" | A public-good verdict feed plus the `payee-continuity` standard | Public-goods grant |
+| **ENS DAO** | Expiry pains listed in contracts-v2 #489; trust in "pay a name" | A public-good verdict feed plus the `payee-continuity` standard | Public-goods grant |
 
 **Running cost is tiny.** One watcher, one resolver gateway and public RPCs, so the verdict feed costs a few dollars a month to serve. Any paying customer is margin.
 
