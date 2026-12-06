@@ -163,6 +163,13 @@ function Result({ data, mock }: { data: MainnetVerdict; mock: boolean }) {
       ) : (
         <p className="lp-check__line">No re-registration by someone new on record. An agent paying it pays the same owner.</p>
       )}
+      {!mock && (
+        <p className="lp-check__line">
+          <a className="lp-check__retry" href={`/check/${encodeURIComponent(data.name)}`}>
+            Share this result
+          </a>
+        </p>
+      )}
     </div>
   );
 }

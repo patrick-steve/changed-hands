@@ -1,0 +1,7 @@
+/* /check/[name]: the share page's few layout rules; everything else is the landing kit. */
+.ck-facts { display: grid; gap: 8px; margin: 8px 0 0; }
+.ck-facts > div { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.ck-facts dt { min-width: 9em; }
+.ck-facts dd { margin: 0; }
+.ck-facts a { color: var(--ch-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ck-actions { margin-top: 24px; }
