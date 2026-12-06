@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+# internal-only docs (kept local, not public)
+marketing/
+product-docs/08-build-plan.md
+coordination/private/
+.memsearch/
+# worktrees for parallel sessions/agents
+.worktrees/
+.claude/worktrees/
+# deps / build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+*.tsbuildinfo
+.vercel
+.DS_Store
