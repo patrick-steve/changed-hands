@@ -9,7 +9,7 @@ import type { Hex } from "@/components/demo/types";
 export const CLAIMS = {
   /** The 3-minute demo video, recorded at 22:00. Set url (YouTube, Loom or a .mp4) and the slot appears. */
   VIDEO: {
-    url: undefined as string | undefined,
+    url: "https://youtu.be/upqQrQUx_Ho" as string | undefined, // -a9: video up, 7 Dec (2:47)
   },
 
   /** The governed-account receipts are real Sepolia txs (label "Bloxchain · Sepolia"). On: -a9, 6 Dec. */
