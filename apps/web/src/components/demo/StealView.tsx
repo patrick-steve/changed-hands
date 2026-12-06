@@ -121,7 +121,7 @@ export function StealView({ name }: { name: string }) {
                 {busy ? `Re-registering · ${elapsed} s` : "Take this name"}
               </Button>
             )}
-            {busy && elapsed >= 20 && <p className="text-[13px] text-muted">The network is slow right now. Still waiting, no need to tap again.</p>}
+            {busy && elapsed >= 60 && <p className="text-[13px] text-muted">The network is slow right now. Still waiting, no need to tap again.</p>}
             <p className="text-[13px] text-muted">No wallet needed. We pay the gas and give you a fresh address.</p>
           </>
         )}
