@@ -146,9 +146,15 @@
   .hero--centred .pill, .lp-hero-note { display: none; }
   /* phone: the four steps keep their words; the panels are the desktop's illustration */
   .lp-step__panel { display: none; }
-  #how, #governed { --hm: 2; }
+  #how, #governed, #ensv2 { --hm: 2; }
 }
 /* the exchange stands whole above the frame's fade: no title bar, a tighter inset */
 .hero--centred .hero__window > .lp-win { top: var(--s-5); }
 .lp-hero-chat { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); padding: 16px; gap: 16px; }
 @media (max-width: 1023px) { .lp-hero-chat { grid-template-columns: 1fr; padding: 12px; gap: 10px; } }
+.lp-code { font-family: var(--font-mono); font-size: .875em; padding: 1px 5px; border-radius: var(--ch-r-sm); background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.lp-ensv2__foot { margin: 0; font-size: var(--t-small); line-height: 1.6; color: var(--muted); max-width: 60ch; }
+.lp-ensv2__text { gap: var(--s-4); }
+/* the ticket's numerals in the display face: the mono zero's dot fights the strike */
+.lp-ticket__nums { font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+.lp-ticket__old { text-decoration-thickness: 6px; }

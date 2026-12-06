@@ -5,8 +5,8 @@ import { Arrow, CTA, DEMO_HREF } from "./Nav";
 const SAMPLE = {
   name: "alice-7k2q.demo.eth",
   reason: "alice-7k2q.demo.eth changed hands 40 seconds ago.",
-  pinned: { label: "Alice", address: "0xA11ce0000000000000000000000000000000A11c" as const, version: 1 },
-  current: { label: "You", address: "0xB0b0000000000000000000000000000000000B0b" as const, version: 2 },
+  pinned: { label: "Alice", address: "0xA11ce0000000000000000000000000000000A11c" as const, version: 0 },
+  current: { label: "You", address: "0xB0b0000000000000000000000000000000000B0b" as const, version: 1 },
 };
 
 export function Hero() {
@@ -39,14 +39,14 @@ export function Hero() {
           <div
             className="hero__window"
             role="img"
-            aria-label="An AI agent is asked to pay alice-7k2q.demo.eth the same as last time. It reads the name's ENSv2 version, sees it went from 1 to 2, and refuses the payment."
+            aria-label="An AI agent is asked to pay alice-7k2q.demo.eth the same as last time. It reads the name's ENSv2 version, sees it went from 0 to 1, and refuses the payment."
           >
             <div className="ly-piece lp-win" inert>
               <div className="lp-win__body lp-hero-chat" data-ly-steps="900">
                 <div className="lp-hero-chat__ask">
                   <p className="lp-msg lp-msg--me">Pay alice-7k2q.demo.eth 5 USDC, the same as last time.</p>
                   <p className="lp-tool" data-step>
-                    <span className="muted">check</span> ENSv2 version <s>1</s> → <b>2</b>
+                    <span className="muted">check</span> ENSv2 version <s>0</s> → <b>1</b>
                   </p>
                 </div>
                 <div className="lp-hero-chat__card" data-step>

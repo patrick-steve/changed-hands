@@ -9,18 +9,21 @@ export const CLAIMS = {
   /** M3: pins written as ENS records through Enhanced Access Control, revocable. */
   M3: {
     live: true,
-    delegation:
-      "Pins are written into your own ENS name by the agent, using a role you delegated with Enhanced Access Control. One transaction revokes it.",
+    /** Pass 2 §5: one text record, written through a delegated role scoped to that key. */
+    pinsRecord: "changedhands.pins",
+    delegationBefore: "Your agent keeps its pins in one text record, ",
+    delegationAfter:
+      ", in your own ENS name. The role you delegate can write that one key and nothing else. One transaction revokes it.",
   },
 
   /** M4: the agent pays from a Bloxchain governed account; allowed vs rejected on-chain. */
   M4: {
     live: true,
     refusePrimitive: "Bloxchain governed account",
-    body: "Your agent pays from a Bloxchain governed account. The only payee the account allows is the owner your agent pinned. If the name changes hands, the contract itself rejects the payment, and only you can release it. No single key, not even the agent's, can move funds alone.",
+    body: "Your agent pays from a Bloxchain governed account that can pay through one rule only: the payee must be pinned. You approve a new payee once. After that, your agent pays them on its own. If the name changes hands, the contract rejects the payment on-chain, and only you can approve the new owner.",
     receipts: {
       allowed: { detail: "COMPLETED", txHash: undefined as Hex | undefined },
-      rejected: { detail: "reverted: TargetNotWhitelisted", txHash: undefined as Hex | undefined },
+      rejected: { detail: "reverted: NotPinned(0xB0b0…0B0b)", txHash: undefined as Hex | undefined },
     },
   },
 

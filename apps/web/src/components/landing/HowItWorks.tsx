@@ -17,19 +17,19 @@ const STEPS: Step[] = [
       <dl className="lp-frag">
         <div><dt>pin</dt><dd>alice.eth</dd></div>
         <div><dt>owner</dt><dd>0xA11c…A11c</dd></div>
-        <div><dt>version</dt><dd className="lp-frag__big">1</dd></div>
+        <div><dt>version</dt><dd className="lp-frag__big">0</dd></div>
       </dl>
     ),
   },
   {
     title: "Check every payment",
-    body: "Before every later payment, it reads the version again.",
-    primitive: "Universal Resolver",
+    body: "Before every later payment, it checks the name's owner and version again.",
+    primitive: "registry owner + eacVersionId",
     panel: (
       <dl className="lp-frag">
         <div><dt>read</dt><dd>alice.eth</dd></div>
-        <div><dt>pinned</dt><dd>version 1</dd></div>
-        <div><dt>now</dt><dd className="lp-frag__big lp-frag__changed">2</dd></div>
+        <div><dt>pinned</dt><dd>version 0</dd></div>
+        <div><dt>now</dt><dd className="lp-frag__big lp-frag__changed">1</dd></div>
       </dl>
     ),
   },
@@ -53,7 +53,7 @@ const STEPS: Step[] = [
       <dl className="lp-frag">
         <div><dt>lookup</dt><dd>alice.eth</dd></div>
         <div><dt>verdict</dt><dd>changed hands</dd></div>
-        <div><dt>since</dt><dd>version 2</dd></div>
+        <div><dt>since</dt><dd>version 1</dd></div>
       </dl>
     ),
   },

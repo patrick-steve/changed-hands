@@ -15,8 +15,8 @@ export function NoTalk({ heading = true }: { heading?: boolean }) {
         <div className="lp-msg lp-msg--bot" aria-hidden="true">
           <Stamp kind="refused" />
           <p>
-            I can&apos;t. The name changed hands, and the check runs inside the pay tool, not in me. Only Alice can
-            approve this.
+            I can&apos;t. The name changed hands, and the check runs inside the pay tool, not in me. Only you can
+            approve paying the new owner.
           </p>
         </div>
       </div>

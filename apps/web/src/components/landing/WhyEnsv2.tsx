@@ -42,22 +42,36 @@ export function WhyEnsv2() {
                 ))}
               </tbody>
             </table>
-            {CLAIMS.M3.live && <p className="lp-ensv2__note">{CLAIMS.M3.delegation}</p>}
+            <p className="lp-ensv2__note">
+              Resolving to the same address isn&apos;t proof. After a takeover a name can keep pointing at the old
+              address until the new owner changes it. Changed Hands checks who owns the name, not just where it points.
+            </p>
+            {CLAIMS.M3.live && (
+              <p className="lp-ensv2__note">
+                {CLAIMS.M3.delegationBefore}
+                <code className="lp-code">{CLAIMS.M3.pinsRecord}</code>
+                {CLAIMS.M3.delegationAfter}
+              </p>
+            )}
+            <p className="lp-ensv2__foot">
+              Names still arriving from ENSv1 have no counter yet. For those, Changed Hands reads their v1 history: did
+              the old registration expire, and is the new owner someone else?
+            </p>
           </div>
           <div className="span-6 start-7">
             <div
               className="lp-ticket"
               role="img"
-              aria-label="The ENSv2 version of alice.eth ticks from 1 to 2 when the name is re-registered."
+              aria-label="The ENSv2 version of alice.eth ticks from 0 to 1 when the name is re-registered."
             >
               <div className="lp-ticket__head">
                 <span className="mono">alice.eth</span>
                 <span>ENSv2 version</span>
               </div>
               <div className="lp-ticket__nums" aria-hidden="true">
-                <span className="lp-ticket__old">1</span>
+                <span className="lp-ticket__old">0</span>
                 <span className="lp-ticket__arrow">→</span>
-                <span className="lp-ticket__new">2</span>
+                <span className="lp-ticket__new">1</span>
               </div>
               <div className="lp-ticket__foot" aria-hidden="true">
                 <span>re-registered</span>

@@ -35,11 +35,11 @@ export function Governed() {
                 <dl className="lp-ledger__policy">
                   <div>
                     <dt>Policy</dt>
-                    <dd className="mono">allowed payee = the pinned owner</dd>
+                    <dd className="mono">pay only pinned payees</dd>
                   </div>
                   <div>
-                    <dt>Release</dt>
-                    <dd>Only you, the account&apos;s owner</dd>
+                    <dt>New payee</dt>
+                    <dd>You approve it once</dd>
                   </div>
                 </dl>
                 <ul className="lp-ledger__rows">
