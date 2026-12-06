@@ -10,6 +10,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@changed-hands/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@changed-hands/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@changed-hands/ens':
+        specifier: workspace:*
+        version: link:../../packages/ens
+      '@changed-hands/governance':
+        specifier: workspace:*
+        version: link:../../packages/governance
       '@changed-hands/mainnet':
         specifier: workspace:*
         version: link:../../packages/mainnet

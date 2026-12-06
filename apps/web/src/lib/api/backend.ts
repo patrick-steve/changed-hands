@@ -1,4 +1,4 @@
-import { DemoError } from './errors';
+import { getLiveBackend } from './live';
 import { createMockBackend } from './mock';
 import type {
   AgentRequest,
@@ -47,35 +47,17 @@ export function isMockEnabled(): boolean {
 
 let mockBackend: DemoBackend | undefined;
 
-/** Placeholder until the live backend lands in its own PR. */
-function liveBackendNotWired(): never {
-  throw new DemoError(
-    501,
-    'Live backend is not wired yet. Unset DEMO_MOCK or set DEMO_MOCK=1 to use the mock.',
-  );
-}
-
-const liveBackend: DemoBackend = {
-  kind: 'live',
-  createSession: async () => liveBackendNotWired(),
-  getState: async () => liveBackendNotWired(),
-  pay: async () => liveBackendNotWired(),
-  take: async () => liveBackendNotWired(),
-  agent: async () => liveBackendNotWired(),
-  override: async () => liveBackendNotWired(),
-  revoke: async () => liveBackendNotWired(),
-  check: async () => liveBackendNotWired(),
-  mute: async () => liveBackendNotWired(),
-  stats: async () => liveBackendNotWired(),
-};
-
 /** The in-memory mock, regardless of DEMO_MOCK (used by MAINNET_MOCK=1). */
 export function getMockBackend(): DemoBackend {
   mockBackend ??= createMockBackend();
   return mockBackend;
 }
 
-/** The backend every route dispatches to. */
+/**
+ * The backend every route dispatches to: the mock unless DEMO_MOCK=0, then
+ * the live Sepolia backend (503 "Live demo not configured" until its env
+ * and deployments are in place).
+ */
 export function getBackend(): DemoBackend {
-  return isMockEnabled() ? getMockBackend() : liveBackend;
+  return isMockEnabled() ? getMockBackend() : getLiveBackend();
 }

@@ -271,6 +271,19 @@ describe('payment agent (fallback mode)', () => {
     expect(r.reply).toMatch(/can't confirm anything was paid/);
   });
 
+  it('rethrow: errors the caller claims come back to it once, with no fallback and no second pay', async () => {
+    const { guard, safePayCalls } = setup();
+    class ScopeError extends Error {}
+    guard.safePay = async () => {
+      safePayCalls.push(['threw']);
+      throw new ScopeError('not a demo name');
+    };
+    const { client } = fakeClient([[toolUse({ name: NAME, amount: '5' })]]);
+    const agent = createPaymentAgent({ guard, anthropic: client, rethrow: (e) => e instanceof ScopeError });
+    await expect(agent.run('pay alice', ctx)).rejects.toBeInstanceOf(ScopeError);
+    expect(safePayCalls).toHaveLength(1);
+  });
+
   it('answers non-payment messages and over-cap amounts without calling the guard', async () => {
     const { guard, safePayCalls } = setup();
     const agent = createPaymentAgent({ guard });

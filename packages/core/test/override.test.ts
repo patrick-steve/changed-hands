@@ -2,7 +2,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import { FakeNameReader, FakePayer, InMemoryPinStore } from '../src/fakes';
 import { Guard } from '../src/guard';
-import { DEFAULT_CHAIN_ID, OverrideRejectedError, overrideMessage } from '../src/override';
+import { DEFAULT_CHAIN_ID, NothingToOverrideError, OverrideRejectedError, overrideMessage } from '../src/override';
 import type { Hex } from '../src/types';
 import { ALICE, ALICE_HOT, BOB, NAME, NOW, snapshot } from './helpers';
 
@@ -212,15 +212,36 @@ describe('Guard: owner-signed override', () => {
     expect((await guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } })).verdict).toBe('paid');
   });
 
-  it('a valid override on a payment that needs none does not set override or change the reason', async () => {
+  it('a valid override on a payment that needs none is refused and pays nothing', async () => {
     const s = setup();
     await s.guard.safePay(NAME, '5');
     const signature = await owner.signMessage({ message: overrideMessage(NAME, ALICE, 1n) });
-    const r = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } });
-    expect(r.decision.kind).toBe('pay');
-    expect(r.verdict).toBe('paid');
-    expect(r.override).toBeUndefined();
-    expect(r.reason).toBe('alice.demo.eth has the same owner and version as pinned');
+    const before = s.payer.calls.length;
+    const err = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NothingToOverrideError);
+    expect(err).toBeInstanceOf(OverrideRejectedError);
+    expect((err as Error).message).toMatch(/nothing to override/);
+    expect(s.payer.calls.length).toBe(before);
+  });
+
+  it('a valid override before any pin (nothing refused yet) is refused and pins nothing', async () => {
+    const s = setup();
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, ALICE, 1n) });
+    const err = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NothingToOverrideError);
+    expect(s.store.writes).toHaveLength(0);
+    expect(s.payer.calls).toHaveLength(0);
+  });
+
+  it('two concurrent overrides with the same signature pay exactly once', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    const opts = { overrideBy: { signature, signer: owner.address } };
+    const [a, b] = await Promise.allSettled([s.guard.safePay(NAME, '5', opts), s.guard.safePay(NAME, '5', opts)]);
+    expect(a.status === 'fulfilled' && a.value.verdict).toBe('paid');
+    expect(b.status === 'rejected' && b.reason).toBeInstanceOf(NothingToOverrideError);
+    expect(s.payer.payCalls.filter((c) => c.to === BOB)).toHaveLength(1);
   });
 
   it('malformed signature is refused', async () => {

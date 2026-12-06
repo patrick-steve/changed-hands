@@ -11,6 +11,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@changed-hands/agent": "workspace:*",
+    "@changed-hands/core": "workspace:*",
+    "@changed-hands/ens": "workspace:*",
+    "@changed-hands/governance": "workspace:*",
     "@changed-hands/mainnet": "workspace:*",
     "next": "15.5.29",
     "qrcode.react": "4.2.0",

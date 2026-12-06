@@ -1,7 +1,8 @@
 // Client for the demo API (coordination/API.md). The demo page talks to the product only through here.
 //
 // Resilience rules (agreed with -a9):
-// - every request has a 12 s timeout;
+// - GETs time out after 12 s; POSTs after 58 s, because the live backend waits for
+//   Sepolia blocks (~12 s each, up to three in a row; routes have maxDuration 60);
 // - GETs retry twice with backoff (public RPCs flake);
 // - POSTs never auto-retry (a pay or take must not run twice); the UI offers a manual retry;
 // - while the server serves mock data it sends `x-demo-mock: 1`, and the page shows a badge.
@@ -28,7 +29,8 @@ export class ApiError extends Error {
   }
 }
 
-const TIMEOUT_MS = 12_000;
+const GET_TIMEOUT_MS = 12_000;
+const POST_TIMEOUT_MS = 58_000;
 const GET_RETRIES = 2;
 
 /** "server": the API said it serves mock data (x-demo-mock: 1). */
@@ -52,7 +54,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function once<T>(path: string, init: RequestInit): Promise<T> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), init.method === "POST" ? POST_TIMEOUT_MS : GET_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(path, {

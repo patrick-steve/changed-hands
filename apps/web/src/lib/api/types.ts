@@ -81,6 +81,12 @@ export interface PayResult {
 
 export interface AgentResult {
   reply: string;
+  /**
+   * Live backend only: 'llm' when Claude chose the tool call, 'fallback'
+   * when the rule-based parser drove the same pay tool (no API key, API
+   * error or timeout). The guard decides either way. The mock omits it.
+   */
+  mode?: 'llm' | 'fallback';
   toolCalls: {
     tool: 'pay';
     input: { name: string; amount: string };

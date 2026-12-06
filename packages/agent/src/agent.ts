@@ -42,6 +42,11 @@ export interface PaymentAgentOptions {
   defaultAmount?: string;
   /** Per-payment cap in USDC. Default 100. */
   maxAmount?: number;
+  /**
+   * Errors from a started payment check that the caller wants back instead of the
+   * generic "couldn't finish" reply (e.g. the API's own 4xx/5xx errors). Never retried.
+   */
+  rethrow?: (e: unknown) => boolean;
 }
 
 export type AgentMode = 'llm' | 'fallback';
@@ -171,6 +176,7 @@ export function createPaymentAgent(opts: PaymentAgentOptions): PaymentAgent {
         if (state.payStarted) {
           // A payment was already started: never fall back and never run another one.
           if (e instanceof GuardInvariantError) throw e; // funds may have moved: surface it loudly
+          if (opts.rethrow?.(e)) throw e;
           console.warn('[agent] payment check failed after it started; not retrying');
           return { reply: REPLY_PAY_ERROR, toolCalls, mode: 'llm' };
         }
