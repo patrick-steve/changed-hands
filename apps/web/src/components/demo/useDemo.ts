@@ -1,0 +1,394 @@
+// The demo's state machine. One visitor = one demo name (POST /api/session), persisted in
+// localStorage so a reload keeps the story. Steps: pay → take → payAgain → trick (secondary).
+"use client";
+
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { api, errorMessage } from "./api";
+import { STEPS, type StepId } from "./copy";
+import type { Hex, NameState, PayResult, TakeResult } from "./types";
+
+export type Action = "session" | StepId | "chat" | "override" | "revoke";
+
+export type Msg =
+  | { id: string; role: "user"; text: string }
+  | { id: string; role: "agent"; text: string; results: PayResult[]; step?: StepId }
+  | { id: string; role: "take"; take: TakeResult; from: "here" | "phone" }
+  | { id: string; role: "override"; result: PayResult }
+  | { id: string; role: "cancel" }
+  | { id: string; role: "revoke"; txHash: Hex };
+
+export interface LedgerRow {
+  id: string;
+  status: "allowed" | "rejected";
+  amount: string;
+  name: string;
+  to: Hex;
+  txHash: Hex;
+  reason?: string;
+  at: number;
+}
+
+export interface Busy {
+  action: Action;
+  startedAt: number;
+  pendingTx?: { kind: string; txHash: Hex };
+}
+
+export interface Failure {
+  action: Action;
+  message: string;
+  /** The text we tried to send, so Retry resends exactly it. */
+  text?: string;
+}
+
+interface Persisted {
+  name: string;
+  ownerA: Hex;
+  taker: Hex | null;
+  messages: Msg[];
+  ledger: LedgerRow[];
+  done: StepId[];
+  revoked: boolean;
+  resolved: Record<string, string>;
+}
+
+interface State extends Persisted {
+  boot: "loading" | "ready" | "error";
+  bootError?: string;
+  nameState: NameState | null;
+  busy: Busy | null;
+  failure: Failure | null;
+  watching: boolean;
+}
+
+const STORE = "ch-demo-session-v1";
+const EMPTY: Persisted = {
+  name: "",
+  ownerA: "0x" as Hex,
+  taker: null,
+  messages: [],
+  ledger: [],
+  done: [],
+  revoked: false,
+  resolved: {},
+};
+
+type Ev =
+  | { t: "booted"; p: Persisted; s: NameState }
+  | { t: "bootFailed"; message: string }
+  | { t: "rebooting" }
+  | { t: "state"; s: NameState }
+  | { t: "busy"; busy: Busy | null }
+  | { t: "pending"; pendingTx: Busy["pendingTx"] }
+  | { t: "fail"; failure: Failure | null }
+  | { t: "msg"; msg: Msg }
+  | { t: "ledger"; rows: LedgerRow[] }
+  | { t: "done"; step: StepId }
+  | { t: "taken"; take: TakeResult; from: "here" | "phone" }
+  | { t: "watch"; on: boolean }
+  | { t: "revoked" }
+  | { t: "resolve"; msgId: string; text: string };
+
+let seq = 0;
+const uid = () => `${Date.now().toString(36)}-${(seq++).toString(36)}`;
+
+function reducer(st: State, ev: Ev): State {
+  switch (ev.t) {
+    case "booted":
+      return { ...st, ...ev.p, nameState: ev.s, boot: "ready", bootError: undefined };
+    case "bootFailed":
+      return { ...st, boot: "error", bootError: ev.message };
+    case "rebooting":
+      return { ...st, ...EMPTY, boot: "loading", nameState: null, busy: null, failure: null, watching: false };
+    case "state":
+      return { ...st, nameState: ev.s };
+    case "busy":
+      return { ...st, busy: ev.busy, failure: ev.busy ? null : st.failure };
+    case "pending":
+      return st.busy ? { ...st, busy: { ...st.busy, pendingTx: ev.pendingTx } } : st;
+    case "fail":
+      return { ...st, failure: ev.failure };
+    case "msg":
+      return { ...st, messages: [...st.messages, ev.msg] };
+    case "ledger":
+      return { ...st, ledger: [...st.ledger, ...ev.rows] };
+    case "done":
+      return st.done.includes(ev.step) ? st : { ...st, done: [...st.done, ev.step] };
+    case "taken": {
+      if (st.done.includes("take")) return st;
+      return {
+        ...st,
+        taker: ev.take.newOwner,
+        watching: false,
+        done: [...st.done, "take"],
+        messages: [...st.messages, { id: uid(), role: "take", take: ev.take, from: ev.from }],
+      };
+    }
+    case "watch":
+      return { ...st, watching: ev.on };
+    case "revoked":
+      return { ...st, revoked: true };
+    case "resolve":
+      return { ...st, resolved: { ...st.resolved, [ev.msgId]: ev.text } };
+  }
+}
+
+function rowsFrom(results: PayResult[]): LedgerRow[] {
+  return results.map((r) => ({
+    id: uid(),
+    status: r.governance.status,
+    amount: r.payment?.amount ?? "5",
+    name: r.current.name,
+    to: r.payment?.to ?? r.current.resolvedAddress,
+    txHash: r.governance.txHash,
+    reason: r.governance.reason,
+    at: Date.now(),
+  }));
+}
+
+function loadPersisted(): Persisted | null {
+  try {
+    const raw = localStorage.getItem(STORE);
+    return raw ? ({ ...EMPTY, ...JSON.parse(raw) } as Persisted) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useDemo() {
+  const [st, dispatch] = useReducer(reducer, {
+    ...EMPTY,
+    boot: "loading",
+    nameState: null,
+    busy: null,
+    failure: null,
+    watching: false,
+  });
+  const stRef = useRef(st);
+  stRef.current = st;
+
+  // Persist the story (not transient flags).
+  useEffect(() => {
+    if (st.boot !== "ready") return;
+    const p: Persisted = {
+      name: st.name,
+      ownerA: st.ownerA,
+      taker: st.taker,
+      messages: st.messages,
+      ledger: st.ledger,
+      done: st.done,
+      revoked: st.revoked,
+      resolved: st.resolved,
+    };
+    try {
+      localStorage.setItem(STORE, JSON.stringify(p));
+    } catch {
+      /* private mode: fine, the story just won't survive a reload */
+    }
+  }, [st.boot, st.name, st.ownerA, st.taker, st.messages, st.ledger, st.done, st.revoked, st.resolved]);
+
+  const boot = useCallback(async (fresh = false) => {
+    dispatch({ t: "rebooting" });
+    const saved = fresh ? null : loadPersisted();
+    if (saved?.name) {
+      try {
+        const s = await api.state(saved.name);
+        dispatch({ t: "booted", p: saved, s });
+        return;
+      } catch {
+        /* the saved name is gone (server reset): start a new one */
+      }
+    }
+    try {
+      const r = await api.session();
+      dispatch({ t: "booted", p: { ...EMPTY, name: r.name, ownerA: r.ownerA }, s: r.state });
+    } catch (e) {
+      dispatch({ t: "bootFailed", message: errorMessage(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    void boot();
+  }, [boot]);
+
+  // While an action runs, poll for an early tx hash (real backend only sets pendingTx).
+  useEffect(() => {
+    if (!st.busy || st.busy.action === "session" || !st.name) return;
+    const name = st.name;
+    const id = setInterval(async () => {
+      try {
+        const s = await api.state(name);
+        if (s.pendingTx) dispatch({ t: "pending", pendingTx: s.pendingTx });
+      } catch {
+        /* ignore: the action itself reports failures */
+      }
+    }, 2500);
+    return () => clearInterval(id);
+  }, [st.busy, st.name]);
+
+  // While the QR is shown, watch for the phone's takeover: every 3 s, for at most 2 minutes.
+  useEffect(() => {
+    if (!st.watching || !st.name) return;
+    const name = st.name;
+    const started = Date.now();
+    const id = setInterval(async () => {
+      if (Date.now() - started > 120_000) {
+        dispatch({ t: "watch", on: false });
+        return;
+      }
+      try {
+        const s = await api.state(name);
+        dispatch({ t: "state", s });
+        const cur = stRef.current;
+        const baseVersion = cur.nameState?.pin?.version ?? 1;
+        if (s.version > baseVersion && s.owner.toLowerCase() !== cur.ownerA.toLowerCase()) {
+          dispatch({
+            t: "taken",
+            from: "phone",
+            take: { txHash: (s.pendingTx?.txHash ?? "0x") as Hex, newOwner: s.owner, versionBefore: baseVersion, versionAfter: s.version },
+          });
+        }
+      } catch {
+        /* keep watching */
+      }
+    }, 3000);
+    return () => clearInterval(id);
+  }, [st.watching, st.name]);
+
+  const run = useCallback(async (action: Action, fn: () => Promise<void>, text?: string) => {
+    if (stRef.current.busy) return;
+    dispatch({ t: "busy", busy: { action, startedAt: Date.now() } });
+    try {
+      await fn();
+      dispatch({ t: "fail", failure: null });
+    } catch (e) {
+      dispatch({ t: "fail", failure: { action, message: errorMessage(e), text } });
+    } finally {
+      dispatch({ t: "busy", busy: null });
+    }
+  }, []);
+
+  /** Send a message to the Claude agent. Steps 1, 3 and 4 are prefilled messages. */
+  const ask = useCallback(
+    (text: string, step?: StepId, echo = true) =>
+      run(
+        step ?? "chat",
+        async () => {
+          const name = stRef.current.name;
+          if (echo) dispatch({ t: "msg", msg: { id: uid(), role: "user", text } });
+          const r = await api.agent(name, text);
+          const results = r.toolCalls.map((c) => c.result);
+          dispatch({ t: "msg", msg: { id: uid(), role: "agent", text: r.reply, results, step } });
+          if (results.length) {
+            dispatch({ t: "ledger", rows: rowsFrom(results) });
+            dispatch({ t: "state", s: results[results.length - 1].current });
+          }
+          const last = results[results.length - 1];
+          if (step === "pay" && last?.verdict === "paid") dispatch({ t: "done", step: "pay" });
+          if ((step === "payAgain" || step === "trick") && last && last.verdict !== "paid")
+            dispatch({ t: "done", step });
+          if (step === "payAgain" && last?.verdict === "paid") {
+            // Name hadn't changed hands after all (e.g. take failed silently): let the visitor see it.
+            dispatch({ t: "done", step });
+          }
+        },
+        text,
+      ),
+    [run],
+  );
+
+  /** Fallback when the chat (Claude) is down: run the guarded pay tool directly. */
+  const payDirect = useCallback(
+    (step: StepId) =>
+      run(step, async () => {
+        const name = stRef.current.name;
+        const r = await api.pay(name, "5");
+        dispatch({
+          t: "msg",
+          msg: { id: uid(), role: "agent", text: r.verdict === "paid" ? "Paid, using the pay tool directly." : "Refused by the pay tool.", results: [r], step },
+        });
+        dispatch({ t: "ledger", rows: rowsFrom([r]) });
+        dispatch({ t: "state", s: r.current });
+        if (step === "pay" ? r.verdict === "paid" : r.verdict !== "paid") dispatch({ t: "done", step });
+      }),
+    [run],
+  );
+
+  const take = useCallback(
+    () =>
+      run("take", async () => {
+        const name = stRef.current.name;
+        const r = await api.take(name);
+        dispatch({ t: "taken", take: r, from: "here" });
+        try {
+          dispatch({ t: "state", s: await api.state(name) });
+        } catch {
+          /* the take result already tells the story */
+        }
+      }),
+    [run],
+  );
+
+  const override = useCallback(
+    (msgId: string) =>
+      run("override", async () => {
+        const r = await api.override(stRef.current.name);
+        dispatch({ t: "msg", msg: { id: uid(), role: "override", result: r } });
+        dispatch({ t: "ledger", rows: rowsFrom([r]) });
+        dispatch({ t: "state", s: r.current });
+        dispatch({ t: "resolve", msgId, text: "You approved paying the new owner." });
+      }),
+    [run],
+  );
+
+  const cancel = useCallback((msgId: string) => {
+    dispatch({ t: "resolve", msgId, text: "Cancelled. Nothing was paid." });
+  }, []);
+
+  const revoke = useCallback(
+    () =>
+      run("revoke", async () => {
+        const r = await api.revoke(stRef.current.name);
+        dispatch({ t: "revoked" });
+        dispatch({ t: "msg", msg: { id: uid(), role: "revoke", txHash: r.txHash } });
+      }),
+    [run],
+  );
+
+  const retry = useCallback(() => {
+    const f = stRef.current.failure;
+    if (!f) return;
+    if (f.action === "take") return void take();
+    if (f.action === "revoke") return void revoke();
+    if (f.text) {
+      const step = f.action === "chat" || f.action === "override" || f.action === "session" ? undefined : f.action;
+      // The visitor's message is already in the transcript; resend without echoing it again.
+      return void ask(f.text, step, false);
+    }
+  }, [ask, take, revoke]);
+
+  const setWatching = useCallback((on: boolean) => dispatch({ t: "watch", on }), []);
+  const dismissFailure = useCallback(() => dispatch({ t: "fail", failure: null }), []);
+
+  const current: StepId | null = useMemo(() => {
+    for (const s of STEPS) if (!st.done.includes(s.id)) return s.id;
+    return null;
+  }, [st.done]);
+
+  const ownerLabel = useCallback(
+    (addr?: string) => {
+      if (!addr) return "";
+      return addr.toLowerCase() === st.ownerA.toLowerCase() ? "Alice" : "You";
+    },
+    [st.ownerA],
+  );
+
+  return {
+    ...st,
+    current,
+    ownerLabel,
+    actions: { boot, ask, payDirect, take, override, cancel, revoke, retry, setWatching, dismissFailure },
+  };
+}
+
+export type Demo = ReturnType<typeof useDemo>;

@@ -18,6 +18,8 @@ export interface NameState {
   version: number;
   expiresAt: number;
   pin: Pin | null;
+  /** Set by the real backend while a tx is submitted but unconfirmed. The mock never sets it. */
+  pendingTx?: { kind: "pay" | "take" | "revoke"; txHash: Hex };
 }
 
 export type Verdict = "paid" | "refused" | "warn";
