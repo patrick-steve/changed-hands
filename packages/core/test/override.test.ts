@@ -39,12 +39,12 @@ async function expectRejectedWithoutPaying(s: ReturnType<typeof setup>, p: Promi
 describe('overrideMessage', () => {
   it('builds the exact string, normalising name and owner', () => {
     expect(overrideMessage(' Alice.Demo.ETH ', '0xB0B0000000000000000000000000000000000003', 2n)).toBe(
-      'changed-hands:override:11155111:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2',
+      'soter:override:11155111:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2',
     );
   });
 
   it('binds the chain id (default Sepolia 11155111)', () => {
-    expect(overrideMessage(NAME, BOB, 2n, 1)).toBe('changed-hands:override:1:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2');
+    expect(overrideMessage(NAME, BOB, 2n, 1)).toBe('soter:override:1:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2');
     expect(overrideMessage(NAME, BOB, 2n)).toBe(overrideMessage(NAME, BOB, 2n, DEFAULT_CHAIN_ID));
     expect(DEFAULT_CHAIN_ID).toBe(11155111);
   });
@@ -153,7 +153,7 @@ describe('Guard: owner-signed override', () => {
     await expectRejectedWithoutPaying(
       s,
       s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
-      /not the owner's signature over "changed-hands:override:11155111:alice.demo.eth:0xb0b0/,
+      /not the owner's signature over "soter:override:11155111:alice.demo.eth:0xb0b0/,
     );
   });
 
@@ -187,7 +187,7 @@ describe('Guard: owner-signed override', () => {
     await expectRejectedWithoutPaying(
       s,
       s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
-      /not the owner's signature over "changed-hands:override:11155111:alice.demo.eth:0xb0b0000000000000000000000000000000000003:3"/,
+      /not the owner's signature over "soter:override:11155111:alice.demo.eth:0xb0b0000000000000000000000000000000000003:3"/,
     );
   });
 

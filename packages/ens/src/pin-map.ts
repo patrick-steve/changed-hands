@@ -1,4 +1,4 @@
-// The `changedhands.pins` text record: ONE JSON map of normalised name → pin.
+// The `soter.pins` text record: ONE JSON map of normalised name → pin.
 // Pure encode/decode, no I/O.
 //
 // Why one record: PermissionedResolver roles are scoped per (resolver, key), not
@@ -9,7 +9,7 @@
 import { normalize } from 'viem/ens';
 import { parsePin, serializePin, type Pin } from '@changed-hands/core';
 
-export const PINS_KEY = 'changedhands.pins';
+export const PINS_KEY = 'soter.pins';
 
 /** Raw map as stored; values are kept as-is so a bad entry never destroys good ones. */
 export type PinMap = Record<string, unknown>;

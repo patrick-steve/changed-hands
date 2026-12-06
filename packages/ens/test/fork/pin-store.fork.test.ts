@@ -16,7 +16,7 @@ import { FORK, startFork, type Fork } from './hardhat';
 
 const OWNER: Address = '0x0000000000000000000000000000000000000e1e';
 const AGENT: Address = '0x00000000000000000000000000000000000a6e17';
-const RECORD_NAME = 'owner-pins.changedhands-demo.eth';
+const RECORD_NAME = 'owner-pins.soter-demo.eth';
 
 const pin = (name: string, version: bigint): Pin => ({
   name,
@@ -51,9 +51,9 @@ describe.skipIf(!FORK)('EnsPinStore on a Sepolia fork', () => {
   afterAll(async () => fork?.stop());
 
   it('before any grant: no record (get → null) and the agent cannot write', async () => {
-    expect(await store.get('alice.changedhands-demo.eth')).toBeNull();
+    expect(await store.get('alice.soter-demo.eth')).toBeNull();
     expect(await hasPinRole(fork.publicClient, { resolver, agent: AGENT })).toBe(false);
-    await expect(store.put(pin('alice.changedhands-demo.eth', 0n))).rejects.toBeInstanceOf(PinWriteRevokedError);
+    await expect(store.put(pin('alice.soter-demo.eth', 0n))).rejects.toBeInstanceOf(PinWriteRevokedError);
   });
 
   it('grant → the agent writes its pin, read back as a Pin with a bigint version', async () => {
@@ -61,9 +61,9 @@ describe.skipIf(!FORK)('EnsPinStore on a Sepolia fork', () => {
     expect(txHash).toMatch(/^0x[0-9a-f]{64}$/);
     expect(await hasPinRole(fork.publicClient, { resolver, agent: AGENT })).toBe(true);
 
-    const put = await store.put(pin('Alice.ChangedHands-Demo.eth', 0n));
+    const put = await store.put(pin('Alice.Soter-Demo.eth', 0n));
     expect(put.txHash).toMatch(/^0x[0-9a-f]{64}$/);
-    expect(await store.get('alice.changedhands-demo.eth')).toEqual(pin('alice.changedhands-demo.eth', 0n));
+    expect(await store.get('alice.soter-demo.eth')).toEqual(pin('alice.soter-demo.eth', 0n));
 
     // Review S1: concurrent puts from two separate store instances over the same record
     // are serialised by the shared per-(resolver, record, key) queue, so neither
@@ -74,17 +74,17 @@ describe.skipIf(!FORK)('EnsPinStore on a Sepolia fork', () => {
       resolver,
       recordName: RECORD_NAME,
     });
-    await Promise.all([store.put(pin('bob.changedhands-demo.eth', 4n)), other.put(pin('dave.changedhands-demo.eth', 2n))]);
+    await Promise.all([store.put(pin('bob.soter-demo.eth', 4n)), other.put(pin('dave.soter-demo.eth', 2n))]);
     const raw = JSON.parse(await store.readRecord());
     expect(Object.keys(raw).sort()).toEqual([
-      'alice.changedhands-demo.eth',
-      'bob.changedhands-demo.eth',
-      'dave.changedhands-demo.eth',
+      'alice.soter-demo.eth',
+      'bob.soter-demo.eth',
+      'dave.soter-demo.eth',
     ]);
-    expect(raw['bob.changedhands-demo.eth'].version).toBe('4');
+    expect(raw['bob.soter-demo.eth'].version).toBe('4');
   });
 
-  it('the agent cannot write any other key (role is scoped to changedhands.pins)', async () => {
+  it('the agent cannot write any other key (role is scoped to soter.pins)', async () => {
     const attempt = write(
       { publicClient: fork.publicClient, walletClient: agentWallet },
       {
@@ -108,30 +108,30 @@ describe.skipIf(!FORK)('EnsPinStore on a Sepolia fork', () => {
         args: [dnsEncode(RECORD_NAME), PINS_KEY, text],
       });
     await setRecord('{not json');
-    await expect(store.get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
-    await expect(store.put(pin('alice.changedhands-demo.eth', 1n))).rejects.toBeInstanceOf(CorruptPinRecordError);
+    await expect(store.get('alice.soter-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
+    await expect(store.put(pin('alice.soter-demo.eth', 1n))).rejects.toBeInstanceOf(CorruptPinRecordError);
     expect(await store.readRecord()).toBe('{not json');
 
     // A malformed entry fails closed for its own name only.
-    await setRecord(JSON.stringify({ 'alice.changedhands-demo.eth': { owner: 'nope' } }));
-    await expect(store.get('alice.changedhands-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
-    expect(await store.get('bob.changedhands-demo.eth')).toBeNull();
+    await setRecord(JSON.stringify({ 'alice.soter-demo.eth': { owner: 'nope' } }));
+    await expect(store.get('alice.soter-demo.eth')).rejects.toBeInstanceOf(CorruptPinRecordError);
+    expect(await store.get('bob.soter-demo.eth')).toBeNull();
 
     // The owner clears the record ('' reads as no pins), and the agent can pin again.
     await setRecord('');
-    expect(await store.get('alice.changedhands-demo.eth')).toBeNull();
-    await store.put(pin('alice.changedhands-demo.eth', 1n));
-    expect((await store.get('alice.changedhands-demo.eth'))?.version).toBe(1n);
+    expect(await store.get('alice.soter-demo.eth')).toBeNull();
+    await store.put(pin('alice.soter-demo.eth', 1n));
+    expect((await store.get('alice.soter-demo.eth'))?.version).toBe(1n);
   });
 
   it('revoke → the agent write throws PinWriteRevokedError; reads still work', async () => {
     await revokePinRole(ownerDeps(), { resolver, agent: AGENT });
     expect(await hasPinRole(fork.publicClient, { resolver, agent: AGENT })).toBe(false);
-    const err = await store.put(pin('carol.changedhands-demo.eth', 0n)).catch((e: unknown) => e);
+    const err = await store.put(pin('carol.soter-demo.eth', 0n)).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(PinWriteRevokedError);
     expect((err as PinWriteRevokedError).code).toBe('PIN_WRITE_REVOKED');
     expect(revertName((err as PinWriteRevokedError).cause)).toBe('EACUnauthorizedAccountRoles');
-    expect(await store.get('carol.changedhands-demo.eth')).toBeNull();
-    expect((await store.get('alice.changedhands-demo.eth'))?.version).toBe(1n);
+    expect(await store.get('carol.soter-demo.eth')).toBeNull();
+    expect((await store.get('alice.soter-demo.eth'))?.version).toBe(1n);
   });
 });

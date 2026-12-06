@@ -1,10 +1,10 @@
-// EnsPinStore: pins as ONE text record (`changedhands.pins`) on the owner's
+// EnsPinStore: pins as ONE text record (`soter.pins`) on the owner's
 // PermissionedResolver, written by the AGENT through an EAC role scoped to that
 // key only (spike.md A4, PRD section 8).
 //
-//   owner:  grantSetterRoles(abi.encodeCall(setText, (name, "changedhands.pins", "")), agent)
-//   agent:  setText(name, "changedhands.pins", json)   ← can write this key and nothing else
-//   owner:  revokeRoles(uint256(keccak256("changedhands.pins")), ROLE_SET_TEXT, agent)
+//   owner:  grantSetterRoles(abi.encodeCall(setText, (name, "soter.pins", "")), agent)
+//   agent:  setText(name, "soter.pins", json)   ← can write this key and nothing else
+//   owner:  revokeRoles(uint256(keccak256("soter.pins")), ROLE_SET_TEXT, agent)
 //
 // The role is per (resolver, key), not per name: the agent could write the pins
 // key under any name on this resolver, but no other record anywhere.
@@ -44,9 +44,9 @@ export interface EnsPinStoreOptions {
   walletClient: EnsWalletClient;
   /** The owner's PermissionedResolver. */
   resolver: Hex;
-  /** The owner's name the record lives under, e.g. changedhands-demo.eth. */
+  /** The owner's name the record lives under, e.g. soter-demo.eth. */
   recordName: string;
-  /** Text record key; defaults to `changedhands.pins`. */
+  /** Text record key; defaults to `soter.pins`. */
   key?: string;
 }
 

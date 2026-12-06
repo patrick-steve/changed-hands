@@ -115,7 +115,7 @@ describe.skipIf(!FORK)('demo registry on a Sepolia fork', () => {
   });
 
   it('setup delegates the pins key: the agent pins alice under the parent, the guard reads it back', async () => {
-    expect(deployment.pins).toEqual({ recordName: deployment.parent, key: 'changedhands.pins' });
+    expect(deployment.pins).toEqual({ recordName: deployment.parent, key: 'soter.pins' });
     expect(await hasPinRole(fork.publicClient, { resolver: deployment.permissionedResolver, agent: AGENT })).toBe(true);
     const store = new EnsPinStore({
       publicClient: fork.publicClient,

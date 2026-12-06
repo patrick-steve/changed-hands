@@ -11,11 +11,11 @@ export const DEFAULT_CHAIN_ID = 11155111;
 
 /**
  * The exact EIP-191 message an owner signs to override:
- * `changed-hands:override:<chainId>:<name>:<currentOwnerLowercase>:<currentVersion>`.
+ * `soter:override:<chainId>:<name>:<currentOwnerLowercase>:<currentVersion>`.
  * The name is ENSIP-15 normalised. Frontend and back end must both build it with this helper.
  */
 export function overrideMessage(name: string, owner: string, version: bigint, chainId: number = DEFAULT_CHAIN_ID): string {
-  return `changed-hands:override:${chainId}:${normalizeName(name)}:${owner.toLowerCase()}:${version.toString()}`;
+  return `soter:override:${chainId}:${normalizeName(name)}:${owner.toLowerCase()}:${version.toString()}`;
 }
 
 export class OverrideRejectedError extends Error {
