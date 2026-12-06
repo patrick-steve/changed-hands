@@ -71,8 +71,8 @@ describe('mock demo engine: the full story', () => {
 
     const result = await backend.pay({ name, amount: '5' });
     expect(result.verdict).toBe('refused');
-    expect(result.reason).toBe(`${name} changed hands 2 minutes ago`);
-    expect(result.governance).toMatchObject({ status: 'rejected', reason: 'TargetNotWhitelisted' });
+    expect(result.reason).toBe(`${name} changed hands 2 minutes ago. It isn't Alice's any more.`);
+    expect(result.governance).toMatchObject({ status: 'rejected', reason: `NotPinned(${result.current.owner})` });
     expect(result.payment).toBeUndefined();
     expect(result.reRegistrationTx).toBe(take.txHash);
     expect(result.pin.version).toBe(0);

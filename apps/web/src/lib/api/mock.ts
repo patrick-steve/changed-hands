@@ -286,15 +286,17 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     pin: Pin,
     { newPayee = false }: { newPayee?: boolean } = {},
   ): PayResult {
+    // One governed transaction carries the payment, as on Sepolia.
+    const txHash = randomTxHash();
     return {
       verdict: 'paid',
       reason,
       pin,
       current: toState(s),
-      payment: { txHash: randomTxHash(), amount, to: s.owner },
+      payment: { txHash, amount, to: s.owner },
       governance: {
         status: 'allowed',
-        txHash: randomTxHash(),
+        txHash,
         account: MOCK_GOVERNED_ACCOUNT,
         reason: 'COMPLETED', // MOCK: Bloxchain status on success
         ...(newPayee ? { approvalTx: randomTxHash() } : {}),
@@ -331,14 +333,14 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
     const changedAgo = relativeTime(s.takenAt ?? now(), now());
     return {
       verdict: 'refused',
-      reason: `${name} changed hands ${changedAgo}`,
+      reason: `${name} changed hands ${changedAgo}. It isn't Alice's any more.`,
       pin: { ...s.pin },
       current: toState(s),
       governance: {
         status: 'rejected',
         txHash: randomTxHash(),
         account: MOCK_GOVERNED_ACCOUNT,
-        reason: 'TargetNotWhitelisted', // MOCK: Bloxchain revert reason
+        reason: `NotPinned(${s.owner})`, // PayeeGate's revert, as recorded on Sepolia
       },
       reRegistrationTx: s.takeTx,
     };
