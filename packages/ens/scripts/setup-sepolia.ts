@@ -7,6 +7,7 @@
 //   SEPOLIA_RPC_URL       default https://ethereum-sepolia-rpc.publicnode.com
 //   DEMO_PARENT           label of the parent .eth, default changedhands-demo
 //   RELAYER_ADDRESS       address that runs "Take this name", default the deployer
+//   AGENT_ADDRESS         agent that writes pins; gets the changedhands.pins setter role
 //
 // Writes deployments/sepolia.json at the repo root (addresses + tx hashes, no
 // secrets). Safe to rerun: finished steps print [skip].
@@ -47,6 +48,11 @@ async function main(): Promise<number> {
     console.error(`RELAYER_ADDRESS is not an address: ${relayer}`);
     return 1;
   }
+  const agent = process.env.AGENT_ADDRESS?.trim() || undefined;
+  if (agent && !isAddress(agent)) {
+    console.error(`AGENT_ADDRESS is not an address: ${agent}`);
+    return 1;
+  }
 
   const out = path.join(repoRoot, 'deployments', 'sepolia.json');
   const stored: Partial<DemoDeployment> | undefined = existsSync(out)
@@ -80,6 +86,7 @@ async function main(): Promise<number> {
       {
         parentLabel,
         relayer: relayer as Hex | undefined,
+        agent: agent as Hex | undefined,
         // Commit secret derived from the key: private, and stable across reruns.
         secretSeed: keccak256(privateKey),
         // setupDemoParent re-checks chain time after each wait (Sepolia blocks are ~12 s).
@@ -106,6 +113,7 @@ async function main(): Promise<number> {
         userRegistry: deployment.userRegistry,
         permissionedResolver: deployment.permissionedResolver,
         relayer: deployment.relayer,
+        agent: deployment.agent,
       },
       null,
       2,
