@@ -1,6 +1,7 @@
 // Shareable check page: /check/rate.eth. Server-rendered from the same mainnet read as
 // GET /api/check, so a pasted link previews with the verdict. Styled with the landing kit.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { cache } from "react";
 import { KitHead, KitScripts } from "@/components/landing/KitHead";
 import { CTA, DEMO_HREF } from "@/components/landing/Nav";
@@ -120,9 +121,9 @@ export default async function CheckPage({ params }: Props) {
       <KitHead />
       <header className="nav nav--centre">
         <div className="wrap nav__bar">
-          <a className="nav__logo" href="/">
+          <Link className="nav__logo" href="/">
             Soter
-          </a>
+          </Link>
           <div className="nav__actions">
             <a className="btn btn--primary" href={DEMO_HREF}>
               {CTA}
@@ -143,9 +144,9 @@ export default async function CheckPage({ params }: Props) {
               </div>
             )}
             <p className="btn-row ck-actions">
-              <a className="btn btn--primary" href="/#try">
+              <Link className="btn btn--primary" href="/#try">
                 Check another name
-              </a>
+              </Link>
               <a className="btn btn--secondary" href={DEMO_HREF}>
                 See the live demo
               </a>
