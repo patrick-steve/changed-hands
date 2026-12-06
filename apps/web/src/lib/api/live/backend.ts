@@ -1,0 +1,256 @@
+/**
+ * The live DemoBackend: real ENSv2 names on Sepolia, the real Guard, the
+ * Bloxchain governed account and the Claude agent.
+ *
+ * Everything chain-facing comes in through `LiveDeps`, so this file holds
+ * only the route semantics (API.md) and is unit-tested with core's fakes.
+ * `wiring.ts` builds the real deps; `index.ts` caches one instance.
+ *
+ * Per-instance memory (lost on restart, not shared across serverless
+ * instances, never a source of truth): the last pay amount per name (what
+ * override pays), the latest take tx and pin record tx per name (shown as
+ * links), and in-flight txs (`pendingTx`). Owner, version, expiry and pins
+ * always come from the chain.
+ */
+import { GuardInvariantError, OverrideRejectedError, overrideMessage } from '@changed-hands/core';
+import type { Guard, NameReader, NameSnapshot, PinStore, SafePayResult } from '@changed-hands/core';
+import type { AgentRunResult, PaymentAgent } from '@changed-hands/agent';
+import { GovernedPaymentFailedError } from '@changed-hands/governance';
+
+import type { DemoBackend } from '../backend';
+import { DemoError } from '../errors';
+import type { AgentResult, Hex, NameState, PayResult, SessionResult, TakeResult } from '../types';
+import { toApiPin, toNameState, toPayResult } from './map';
+import type { PendingTxs } from './sender';
+
+/** Largest single payment the demo will make (matches the agent's cap). */
+export const MAX_DEMO_AMOUNT = 100;
+/** What override pays when this instance has not seen a pay for the name. */
+export const DEFAULT_OVERRIDE_AMOUNT = '5';
+
+export interface LiveDeps {
+  guard: Guard;
+  reader: NameReader;
+  store: PinStore;
+  agent: PaymentAgent;
+  /** The demo parent, e.g. changedhands-demo.eth. Only its direct children are demo names. */
+  parent: string;
+  chainId: number;
+  /** The agent's human owner: the only override signer. */
+  owner: Hex;
+  /** Lifetime of a demo registration; its start = expiry - ttl (when the name last changed hands). */
+  ttlSec: number;
+  /** Owner signs the override message (EIP-191). */
+  signAsOwner(message: string): Promise<Hex>;
+  /** Relayer: register `label` to `owner`, resolving to `owner`. */
+  register(label: string, owner: Hex): Promise<{ txHash: Hex }>;
+  /** Relayer: unregister the live `label` and register it to `newOwner`. Returns the registration tx. */
+  take(label: string, newOwner: Hex): Promise<{ txHash: Hex }>;
+  pinRole: {
+    held(): Promise<boolean>;
+    grant(): Promise<{ txHash: Hex }>;
+    revoke(): Promise<{ txHash: Hex }>;
+  };
+  pending: PendingTxs;
+  randomAddress(): Hex;
+  randomLabel(): string;
+  /** Unix seconds. */
+  clock(): number;
+  check: DemoBackend['check'];
+  mute: DemoBackend['mute'];
+}
+
+/**
+ * A NameReader limited to the demo parent's children. The agent's pay tool
+ * takes any name the visitor types; this keeps the live guard (and the
+ * owner's automatic payee approval) off names the demo did not mint.
+ */
+export function scopeReader(reader: NameReader, parent: string): NameReader {
+  return {
+    read(name) {
+      const label = name.endsWith(`.${parent}`) ? name.slice(0, -parent.length - 1) : '';
+      if (!/^[a-z0-9-]+$/.test(label)) {
+        return Promise.reject(new DemoError(400, `The demo agent only pays names under ${parent}.`));
+      }
+      return reader.read(name);
+    },
+  };
+}
+
+export function createLiveBackend(deps: LiveDeps): DemoBackend {
+  const { guard, reader, store, pending, parent } = deps;
+  const lastAmount = new Map<string, string>();
+  const takeTx = new Map<string, Hex>();
+  const recordTx = new Map<string, Hex>();
+
+  /** The label of a demo name, or 404: the live backend only touches names it minted. */
+  function labelOf(name: string): string {
+    const suffix = `.${parent}`;
+    const label = name.endsWith(suffix) ? name.slice(0, -suffix.length) : '';
+    if (!/^[a-z0-9-]+$/.test(label)) {
+      throw new DemoError(404, `Unknown demo name "${name}". Start a new session.`);
+    }
+    return label;
+  }
+
+  /** When the current registration started, derived from chain expiry. */
+  function registeredAt(s: NameSnapshot): number | undefined {
+    return s.expiresAt > 0 ? s.expiresAt - deps.ttlSec : undefined;
+  }
+
+  async function readState(name: string): Promise<{ snapshot: NameSnapshot; state: NameState }> {
+    const [snapshot, pin] = await Promise.all([reader.read(name), store.get(name)]);
+    const tx = recordTx.get(name);
+    const state = toNameState(snapshot, pin ? toApiPin(pin, tx ? { recordTx: tx } : {}) : null, pending.get(name));
+    return { snapshot, state };
+  }
+
+  function mapPay(r: SafePayResult): PayResult {
+    const name = r.current.name;
+    if (r.pinWrite?.txHash) recordTx.set(name, r.pinWrite.txHash);
+    return toPayResult(r, {
+      nowSec: deps.clock(),
+      changedAtSec: registeredAt(r.current),
+      takeTx: takeTx.get(name),
+      recordTx: recordTx.get(name),
+      pendingTx: pending.get(name),
+    });
+  }
+
+  /** Guard/agent failures that are not refusals. Refusals are 200s and never reach here. */
+  function payError(e: unknown): never {
+    if (e instanceof DemoError) throw e;
+    if (e instanceof GuardInvariantError) {
+      // Funds may have moved to a payee the guard refused. Loud, and never a 200.
+      console.error('[live] CRITICAL guard invariant broken', e.message);
+      throw new DemoError(500, 'CRITICAL: the governed account allowed a payment the guard refused. Payments need an operator check.');
+    }
+    if (e instanceof OverrideRejectedError) throw new DemoError(403, e.message);
+    if (e instanceof GovernedPaymentFailedError) {
+      console.error('[live] governed payment failed', e.status, e.reason, e.txHash);
+      throw new DemoError(502, `The governed account could not complete the payment (${e.reason}). Please retry.`);
+    }
+    throw e;
+  }
+
+  function checkAmount(amount: string): void {
+    if (Number(amount) > MAX_DEMO_AMOUNT) {
+      throw new DemoError(400, `"amount" must be at most ${MAX_DEMO_AMOUNT} USDC in the demo.`);
+    }
+  }
+
+  return {
+    kind: 'live',
+
+    async createSession(): Promise<SessionResult> {
+      const label = deps.randomLabel();
+      const name = `${label}.${parent}`;
+      const alice = deps.randomAddress();
+      // Revoke (an earlier visitor's beat) is global for the demo agent: restore it so every visitor starts clean.
+      const restoreRole = deps.pinRole.held().then((held) => (held ? undefined : deps.pinRole.grant()));
+      await Promise.all([deps.register(label, alice), restoreRole]);
+      const { state } = await readState(name);
+      return { name, ownerA: alice, pin: null, state };
+    },
+
+    async getState(name) {
+      labelOf(name);
+      const { snapshot, state } = await readState(name);
+      // Unregistered and nothing in flight: expired, or never minted.
+      if (snapshot.owner === null && !state.pendingTx && !state.pin) {
+        throw new DemoError(404, `Unknown or expired demo name "${name}". Start a new session.`);
+      }
+      return state;
+    },
+
+    async pay({ name, amount }) {
+      labelOf(name);
+      checkAmount(amount);
+      lastAmount.set(name, amount);
+      try {
+        return mapPay(await pending.track(name, 'pay', () => guard.safePay(name, amount)));
+      } catch (e) {
+        payError(e);
+      }
+    },
+
+    async take({ name }): Promise<TakeResult> {
+      const label = labelOf(name);
+      const newOwner = deps.randomAddress();
+      return pending.track(name, 'take', async () => {
+        const before = await reader.read(name);
+        if (before.owner === null) {
+          throw new DemoError(404, `Unknown or expired demo name "${name}". Start a new session.`);
+        }
+        const { txHash } = await deps.take(label, newOwner);
+        takeTx.set(name, txHash);
+        const after = await reader.read(name);
+        return {
+          txHash,
+          newOwner,
+          versionBefore: toNameState(before, null).version,
+          versionAfter: toNameState(after, null).version,
+        };
+      });
+    },
+
+    async agent({ name, message }): Promise<AgentResult> {
+      labelOf(name);
+      let run: AgentRunResult;
+      try {
+        run = await pending.track(name, 'pay', () => deps.agent.run(message, { defaultName: name }));
+      } catch (e) {
+        payError(e);
+      }
+      for (const call of run.toolCalls) lastAmount.set(call.input.name, call.input.amount);
+      return {
+        reply: run.reply,
+        toolCalls: run.toolCalls.map((call) => ({
+          tool: 'pay' as const,
+          input: { name: call.input.name, amount: call.input.amount },
+          result: mapPay(call.result),
+        })),
+        mode: run.mode,
+      };
+    },
+
+    async override({ name, signature }) {
+      labelOf(name);
+      const { snapshot, state } = await readState(name);
+      // Only a payment refused because the name changed hands (re-registered or transferred) can be overridden.
+      const pin = state.pin;
+      const changed = pin !== null && (pin.version !== state.version || pin.owner.toLowerCase() !== state.owner.toLowerCase());
+      if (!changed) {
+        throw new DemoError(409, `Nothing to override: ${name} has not changed hands since it was pinned.`);
+      }
+      if (snapshot.owner === null) {
+        throw new DemoError(409, `Nothing to override: ${name} has no owner to pay right now.`);
+      }
+      const sig =
+        signature === 'demo-owner'
+          ? await deps.signAsOwner(overrideMessage(name, snapshot.owner, snapshot.version, deps.chainId))
+          : signature;
+      const amount = lastAmount.get(name) ?? DEFAULT_OVERRIDE_AMOUNT;
+      try {
+        const r = await pending.track(name, 'pay', () =>
+          guard.safePay(name, amount, { overrideBy: { signature: sig, signer: deps.owner } }),
+        );
+        return mapPay(r);
+      } catch (e) {
+        payError(e);
+      }
+    },
+
+    async revoke({ name }) {
+      labelOf(name);
+      return pending.track(name, 'revoke', () => deps.pinRole.revoke());
+    },
+
+    check: (name) => deps.check(name),
+    mute: () => deps.mute(),
+
+    async stats() {
+      throw new DemoError(501, 'Live stats are not available yet.');
+    },
+  };
+}
