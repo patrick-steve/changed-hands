@@ -14,7 +14,7 @@ export const CLAIMS = {
 
   /** "Real Sepolia transactions" in the hero note: on once -a9 confirms the demo sends real Sepolia txs. */
   SEPOLIA: {
-    live: false,
+    live: true, // -a9: real Sepolia txs confirmed (fill M4.receipts txHash below in the same PR)
   },
 
   /** "Check any .eth name" box in section 2 (GET /api/check). On at -a9's "LIVE: /api/check" ping (-77). */
