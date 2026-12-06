@@ -7,6 +7,11 @@
 import type { Hex } from "@/components/demo/types";
 
 export const CLAIMS = {
+  /** "Check any .eth name" box in section 2 (GET /api/check). On at -a9's "LIVE: /api/check" ping (-77). */
+  CHECK: {
+    live: false,
+  },
+
   /** M3: pins written as ENS records through Enhanced Access Control, revocable. */
   M3: {
     live: false,

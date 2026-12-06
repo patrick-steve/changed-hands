@@ -1,4 +1,6 @@
+import { CLAIMS } from "./claims";
 import { MuteReceipt } from "./MuteReceipt";
+import { NameCheck } from "./NameCheck";
 
 // Research figures are static text with their source line (steering rule 6); everything
 // on-chain in this section is read live by MuteReceipt.
@@ -33,6 +35,7 @@ export function Proof({ mock }: { mock: boolean }) {
             <p className="lp-footnote">
               We can&apos;t see whether those payers used the name. We can see that the name now pays someone else.
             </p>
+            {CLAIMS.CHECK.live && <NameCheck />}
           </div>
           <div className="span-6 start-7">
             <MuteReceipt mock={mock} />
