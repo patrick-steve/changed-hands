@@ -11,3 +11,5 @@ export {
   versionFromResource,
 } from './state';
 export type { RegistryState } from './state';
+export { createNameReader, isRevert } from './reader';
+export type { EnsReadClient, LabelLocation, NameReaderOptions, RegistryFor } from './reader';
