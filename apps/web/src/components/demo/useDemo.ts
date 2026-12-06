@@ -340,8 +340,9 @@ export function useDemo() {
     [run],
   );
 
+  /** Pay the new owner. `test`: the revoke beat's "ask the agent to pay someone new" framing. */
   const override = useCallback(
-    (msgId: string) =>
+    (msgId: string, test = false) =>
       run("override", async () => {
         const r = await api.override(stRef.current.name);
         dispatch({ t: "msg", msg: { id: uid(), role: "override", result: r } });
@@ -351,7 +352,12 @@ export function useDemo() {
         dispatch({
           t: "resolve",
           msgId,
-          text: r.verdict === "paid" ? "You approved paying the new owner." : "You approved it, but the agent still refused. See below.",
+          text:
+            r.verdict === "paid"
+              ? "You approved paying the new owner."
+              : test
+                ? "The agent tried to pay the new owner, someone new, and refused. See below."
+                : "You approved it, but the agent still refused. See below.",
         });
       }),
     [run],
