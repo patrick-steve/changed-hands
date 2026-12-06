@@ -221,6 +221,10 @@ describe('Guard: the full story (pin → take → refuse)', () => {
     expect((err as Error).message).toMatch(/^CRITICAL: the governed account 0xacc0.* allowed a payment of 5 to 0xb0b0/);
     expect((err as Error).message).toContain('VERSION_CHANGED');
     expect((err as Error).message).toContain('must not include');
+    const inv = err as GuardInvariantError;
+    expect(inv.target).toBe(BOB);
+    expect(inv.outcome).toMatchObject({ status: 'allowed', account: payer.account, reason: 'COMPLETED' });
+    expect(inv.decision).toMatchObject({ kind: 'refuse', code: 'VERSION_CHANGED' });
   });
 
   it('attemptOnRefuse = false refuses without touching the governed account', async () => {

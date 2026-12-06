@@ -21,6 +21,22 @@ import type {
 /** Thrown when the governed account allows a payment the guard refused. Funds may have moved: alert loudly. */
 export class GuardInvariantError extends Error {
   override readonly name = 'GuardInvariantError';
+  /** The governed account's outcome that broke the invariant (status 'allowed'). */
+  readonly outcome: PayOutcome;
+  /** The payee the guard refused. */
+  readonly target: Hex;
+  /** The guard's refusal. */
+  readonly decision: Extract<Decision, { kind: 'refuse' }>;
+
+  constructor(
+    message: string,
+    details: { outcome: PayOutcome; target: Hex; decision: Extract<Decision, { kind: 'refuse' }> },
+  ) {
+    super(message);
+    this.outcome = details.outcome;
+    this.target = details.target;
+    this.decision = details.decision;
+  }
 }
 
 function errorMessage(e: unknown): string {
@@ -228,6 +244,7 @@ export class Guard {
         `CRITICAL: the governed account ${outcome.account} allowed a payment of ${amount} to ${target} ` +
           `for ${key} (tx ${outcome.txHash}), but the guard refused it (${decision.code}: ${decision.reason}). ` +
           `The allowlist must not include the new owner's address.`,
+        { outcome, target, decision },
       );
     }
     return { ...base, verdict: 'refused', governance: outcome };
