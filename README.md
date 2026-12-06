@@ -2,7 +2,7 @@
 
 **Don't let your agent pay a stranger.** Know who you're paying.
 
-Soter stops AI agents from paying an ENS name after it has expired and been re-registered by someone else. About 75 .eth names change hands every day. On 5 December 2026 `mute.eth`, which had lapsed in August, became one of them: it now resolves to a stranger.
+Soter stops AI agents from paying an ENS name after it has expired and been re-registered by someone else. About 75 expired .eth names are re-registered every day, and where the previous owner is on record, 96% go to someone new. On 5 December 2026 `mute.eth`, which had lapsed in August, became one of them: it now resolves to a stranger.
 
 **▶ Try it:** https://soter-roan.vercel.app/demo. Steal a name from our agent and watch it refuse to pay you. Real Sepolia transactions, no wallet needed, a few minutes.
 **🎬 Video (2:47):** https://youtu.be/upqQrQUx_Ho
@@ -20,7 +20,7 @@ Built at **ETHGlobal Agentic Markets** (Dec 2026) for **ENS: Best Integration of
   - **Check** the registry owner and version before every later payment.
   - **Refuse and ask you** if the name changed hands.
   - **Look up any name:** type any .eth name and see whether it changed hands, read live from mainnet.
-- **Why it's different:** other agent guards ask *"is this address bad?"*. Soter asks *"is this name still the party I paid before?"* That's a different attack, and it relies on a signal only ENSv2 provides.
+- **Why it's different:** other agent guards ask *"is this address bad?"*. Soter asks *"is this name still the party I paid before?"* That's a different attack, and it relies on a signal only ENSv2 provides: the version counter, which moves only on re-registration. (On mainnet so far, every re-registration has been a v1 name arriving in v2, so Soter reads its v1 history there; the counter ticks live in the Sepolia demo.)
 
 ## Use it today
 
@@ -52,6 +52,8 @@ The packages live in this repo (`packages/core`, `packages/ens`, `packages/gover
 
 **Why not pin the token ID?** In ENSv2 the token ID regenerates on every role grant or revoke, so a guard that pinned it would raise false alarms all the time. The EAC version changes only when a name is unregistered or re-registered.
 
+**Sold rather than expired?** A name transferred to a new owner without being re-registered keeps its version, so Soter doesn't refuse it outright: it warns and asks you to confirm before paying.
+
 **Why not just check the address?** Owners must be able to rotate wallets. And after a takeover, a name can keep resolving to the old address until the new owner changes it. Soter checks who *owns* the name, not just where it points.
 
 **The agent** is Claude (`claude-sonnet-5-5`) in a tool-use loop with a single `pay(name, amount)` tool. The guard runs inside the tool, outside the model: the model can't pass overrides, there's one payment per message, a timeout can't double-pay, and whenever money moves the reply is deterministic, so the model can't claim it paid. Without an API key it falls back to a strict rule-based parser.
@@ -59,7 +61,7 @@ The packages live in this repo (`packages/core`, `packages/ens`, `packages/gover
 **Hardened:**
 - ENSIP-15 normalisation before every check.
 - Fails closed if a pin can't be recorded.
-- No on-chain attempt is ever sent to an address that is already whitelisted.
+- A refusal is recorded on-chain as a rejected attempt only when the target isn't an approved payee, so a refused payment can never move money.
 - Owner overrides are EIP-191 signatures bound to chain, name, owner and version.
 - Concurrent payments are serialised.
 - The guard has 111 tests, the agent loop 98 and the Bloxchain governed account 19 fork tests. Every guard, chain and agent package went through independent adversarial review before merging.
