@@ -2,7 +2,6 @@ import { ChainLink, Stamp } from "@/components/demo/ui";
 import { SEPOLIA } from "@/components/demo/copy";
 import { CLAIMS } from "./claims";
 import { NoTalk, NoTalkChat } from "./NoTalk";
-import { Tested } from "./Tested";
 
 // Steering sections 5 and 6 share one screen: the account can't overspend (left), and the agent
 // can't be argued past the check (right). Until -a9 confirms M4, only the no-talk half shows, as a
@@ -11,7 +10,7 @@ export function Governed() {
   const m4 = CLAIMS.M4;
   if (!m4.live) {
     return (
-      <section className="section" id="governed" aria-labelledby="governed-h">
+      <section className="section ground-surface" id="governed" aria-labelledby="governed-h">
         <div className="wrap">
           <div className="grid lp-split">
             <div className="span-6">
@@ -24,7 +23,6 @@ export function Governed() {
               <NoTalkChat />
             </div>
           </div>
-          <Tested />
         </div>
       </section>
     );
@@ -34,7 +32,7 @@ export function Governed() {
     { kind: "rejected" as const, to: "changed hands", ...m4.receipts.rejected },
   ];
   return (
-    <section className="section" id="governed" aria-labelledby="governed-h">
+    <section className="section ground-surface" id="governed" aria-labelledby="governed-h">
       <div className="wrap">
         <div className="section-head lp-head-wide">
           <h2 id="governed-h">The agent never holds a blank cheque.</h2>
@@ -83,7 +81,6 @@ export function Governed() {
             <NoTalk />
           </div>
         </div>
-        <Tested />
       </div>
     </section>
   );

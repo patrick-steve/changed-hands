@@ -1,4 +1,5 @@
 import { CLAIMS } from "./claims";
+import { STORY } from "./story";
 
 const ROWS = [
   { pin: "the address", wrong: "Breaks every time the owner rotates wallets." },
@@ -13,16 +14,17 @@ const ROWS = [
 export function WhyEnsv2() {
   return (
     <section
-      className="section ground-surface mo-lc"
-      id="ensv2"
+      className="section mo-lc"
+      id="builders"
       data-moment="line-carries-colour"
-      aria-labelledby="ensv2-h"
+      aria-labelledby="builders-h"
     >
       <div className="wrap">
         <div className="section-head lp-head-wide">
-          <h2 id="ensv2-h">
+          <h2 id="builders-h" className="lp-builders__h">{STORY.builders.title}</h2>
+          <h3 id="ensv2" className="t-h2">
             A raw address can&apos;t tell you it changed hands. <span className="muted">An ENSv2 name can.</span>
-          </h2>
+          </h3>
         </div>
         <div className="grid lp-split">
           <div className="span-6 lp-ensv2__text">

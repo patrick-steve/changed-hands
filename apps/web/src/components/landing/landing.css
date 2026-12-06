@@ -146,7 +146,7 @@
   .hero--centred .pill, .lp-hero-note { display: none; }
   /* phone: the four steps keep their words; the panels are the desktop's illustration */
   .lp-step__panel { display: none; }
-  #how, #governed, #ensv2 { --hm: 2; }
+  #how, #governed, #builders { --hm: 2; }
 }
 /* the exchange stands whole above the frame's fade: no title bar, a tighter inset */
 .hero--centred .hero__window > .lp-win { top: var(--s-5); }
@@ -279,3 +279,55 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 @media (max-width: 639px) { .lp-tested__rows { flex-direction: column; gap: 8px; } }
 /* phone: with the ledger on (M4) the governed section needs two screens again */
 @media (max-width: 639px) { #governed:has(.lp-ledger) { --hm: 2; } }
+
+/* ---------------------------------------------------------------- the problem strip (hero picture) */
+/* three frames on the hero's lit frame: your agent pays Alice → the name changes hands → Soter stops the next one */
+.lp-strip { position: relative; }
+.lp-strip__tag { position: absolute; top: -10px; right: 12px; z-index: 2; }
+.lp-strip__frames { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lp-strip__frame { display: grid; align-content: start; gap: 10px; padding: 16px; background: var(--ch-paper);
+  border: 1px solid var(--ch-line); border-radius: var(--ch-r-lg); box-shadow: 0 1px 2px rgb(10 10 10 / .05), 0 14px 32px -18px rgb(10 10 10 / .22); }
+.lp-strip__frame--stop { border-color: color-mix(in oklab, var(--ch-refuse) 40%, var(--ch-line)); }
+.lp-strip__n { font-family: var(--font-mono); font-size: 13px; color: var(--ch-muted); }
+.lp-strip__say { margin: 0; font-size: 17px; line-height: 24px; font-weight: 500; color: var(--ch-ink); text-wrap: balance; }
+.lp-strip__ui { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; line-height: 20px; color: var(--ch-ink);
+  padding-top: 10px; border-top: 1px dashed var(--ch-line-strong); }
+.lp-strip__ui .mono { font-size: 13px; }
+.lp-strip__arrow { color: var(--ch-muted); }
+.lp-strip__ok { color: var(--ch-allow); font-weight: 500; }
+.lp-strip__bad { color: var(--ch-refuse); font-weight: 500; }
+/* the strip stands whole in the hero frame: no crop, the frame grows to fit */
+.hero--centred .hero__window:has(.lp-strip) { min-height: 0; }
+.hero--centred .hero__window:has(.lp-strip) > .lp-win { position: relative; top: auto; left: auto; transform: none; margin: var(--s-6) auto; width: min(960px, calc(100% - 2 * var(--s-6))); }
+@media (max-width: 1023px) {
+  .lp-strip__frames { gap: 8px; }
+  .lp-strip__frame { padding: 12px; gap: 8px; }
+  .lp-strip__say { font-size: 15px; line-height: 21px; }
+}
+@media (max-width: 639px) {
+  .lp-strip__frames { grid-template-columns: 1fr; }
+  .lp-strip__frame { grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; }
+  .lp-strip__ui { grid-column: 1 / -1; padding-top: 8px; }
+  .hero--centred .hero__window:has(.lp-strip) > .lp-win { margin: var(--s-5) var(--s-4) var(--s-4); width: auto; }
+}
+/* each frame settles in turn after the words (the hero's one entrance); still under reduced motion */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hero[data-enter].is-entering .lp-strip__frame { animation: lp-strip-in 600ms var(--m-ease-enter, cubic-bezier(.16, 1, .3, 1)) both; }
+  .hero[data-enter].is-entering .lp-strip__frame:nth-child(2) { animation-delay: 220ms; }
+  .hero[data-enter].is-entering .lp-strip__frame:nth-child(3) { animation-delay: 440ms; }
+}
+@keyframes lp-strip-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+
+/* ---------------------------------------------------------------- story order (Pass 5) */
+.lp-eyebrow { margin: 0 0 12px; font-family: var(--font-mono); font-size: 13px; color: var(--ch-muted); }
+.lp-more { margin: 24px 0 0; }
+.lp-more .link::after { content: "\2193"; }
+/* builders: "Under the hood." is the section's h2, small; the ENSv2 line keeps its h2 look as an h3 */
+.section-head .lp-builders__h { font-family: var(--font-mono); font-size: 15px; line-height: 22px; font-weight: 500; letter-spacing: 0; color: var(--ch-muted); margin-bottom: 16px; }
+.lp-demo-cta__head { max-width: 46rem; }
+.lp-demo-cta__head .btn-row { margin-top: 24px; }
+/* the live check and the demo band hold little: their content sits in the middle of the screen */
+#try > .wrap, #demo > .wrap { justify-content: center; }
+/* the tested strip on the brand band: the band's own ink and lines */
+.lp-demo-cta .lp-tested { border-top-color: var(--line); }
+.lp-demo-cta :is(.lp-tested__n, .lp-tested__what, .lp-tested__cap) { color: var(--ink); }

@@ -25,20 +25,20 @@ const SITE_URL =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Soter: a payment guard for AI agents that pay ENS names",
+  title: "Soter: Don't let your agent pay a stranger",
   description:
-    "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
+    "About 75 expired ENS names are re-registered by someone new every day. Soter checks who owns the name before your AI agent pays, and asks you if it changed. Know who you're paying.",
   applicationName: "Soter",
   openGraph: {
-    title: "Soter. Names change hands. Your agent notices.",
-    description: "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
+    title: "Soter. Don't let your agent pay a stranger.",
+    description: "About 75 expired ENS names are re-registered by someone new every day. Soter checks who owns the name before your AI agent pays, and asks you if it changed. Know who you're paying.",
     siteName: "Soter",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Soter. Names change hands. Your agent notices.",
-    description: "About 75 expired ENS names are re-registered by someone new every day. Soter makes sure your AI agent never pays the new owner by accident.",
+    title: "Soter. Don't let your agent pay a stranger.",
+    description: "About 75 expired ENS names are re-registered by someone new every day. Soter checks who owns the name before your AI agent pays, and asks you if it changed. Know who you're paying.",
   },
 };
 
