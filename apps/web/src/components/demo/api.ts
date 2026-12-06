@@ -34,17 +34,26 @@ const TIMEOUT_MS = 12_000;
 const GET_RETRIES = 2;
 const DEV = process.env.NODE_ENV === "development";
 
+/** "server": the API said it serves mock data (x-demo-mock: 1). "local": dev-only in-browser mock. */
+export type MockMode = "off" | "server" | "local";
+let mockMode: MockMode = "off";
 let usingMock = false;
-const mockListeners = new Set<(on: boolean) => void>();
-export function onMockChange(fn: (on: boolean) => void) {
+const mockListeners = new Set<(m: MockMode) => void>();
+export function onMockChange(fn: (m: MockMode) => void) {
   mockListeners.add(fn);
-  fn(usingMock);
-  return () => mockListeners.delete(fn);
+  fn(mockMode);
+  return () => {
+    mockListeners.delete(fn);
+  };
+}
+function setMode(m: MockMode) {
+  if (mockMode === m || mockMode === "local") return;
+  mockMode = m;
+  mockListeners.forEach((fn) => fn(m));
 }
 function setMock() {
-  if (usingMock) return;
   usingMock = true;
-  mockListeners.forEach((fn) => fn(true));
+  setMode("local");
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -80,6 +89,7 @@ async function once<T>(path: string, init: RequestInit): Promise<T> {
     }
     throw new ApiError(message, res.status, res.status >= 500 || res.status === 429);
   }
+  if (res.headers.get("x-demo-mock") === "1") setMode("server");
   return (await res.json()) as T;
 }
 
