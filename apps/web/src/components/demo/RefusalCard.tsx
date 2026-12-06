@@ -88,7 +88,12 @@ export function RefusalCard({
                   {governance.status === "rejected" ? `reverted: ${shortenInline(governance.reason)}` : governance.reason}
                 </span>
               )}
-              <ChainLink value={governance.txHash} explorer={explorer} prefix="tx" />
+              <ChainLink
+                value={governance.txHash}
+                explorer={explorer}
+                prefix="tx"
+                fragment={governance.status === "rejected" ? "eventlog" : undefined}
+              />
             </span>
           </Row>
         )}
