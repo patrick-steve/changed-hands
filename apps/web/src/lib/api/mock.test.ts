@@ -29,7 +29,7 @@ describe('mock demo engine: the full story', () => {
     ({ name } = await backend.createSession());
   });
 
-  it('creates alice-<4 base36>.demo.eth owned by owner A at version 0', async () => {
+  it('creates alice-<4 base36>.soter-demo.eth owned by owner A at version 0', async () => {
     expect(name).toMatch(/^alice-[0-9a-z]{4}\.demo\.eth$/);
     const state = await backend.getState(name);
     expect(state).toMatchObject({ name, owner: MOCK_OWNER_A, version: 0, pin: null });
@@ -173,10 +173,10 @@ describe('mock demo engine: the full story', () => {
   });
 
   it('unknown names are a 404 DemoError', async () => {
-    await expect(backend.pay({ name: 'nobody.demo.eth', amount: '5' })).rejects.toMatchObject({
+    await expect(backend.pay({ name: 'nobody.soter-demo.eth', amount: '5' })).rejects.toMatchObject({
       status: 404,
     });
-    await expect(backend.getState('nobody.demo.eth')).rejects.toBeInstanceOf(DemoError);
+    await expect(backend.getState('nobody.soter-demo.eth')).rejects.toBeInstanceOf(DemoError);
   });
 });
 
@@ -208,7 +208,7 @@ describe('agent intent parsing', () => {
   it('extracts and validates the amount', () => {
     expect(extractAmount('pay alice 7 USDC')).toBe('7');
     expect(extractAmount('send $2.5')).toBe('2.5');
-    expect(extractAmount('pay alice-7k2q.demo.eth again')).toBe('5');
+    expect(extractAmount('pay alice-7k2q.soter-demo.eth again')).toBe('5');
     expect(extractAmount('pay alice-7k2q again')).toBe('5');
     expect(extractAmount('pay 0')).toBeNull();
     expect(extractAmount('pay -3')).toBeNull();

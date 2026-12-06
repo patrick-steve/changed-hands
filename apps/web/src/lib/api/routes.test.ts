@@ -13,7 +13,7 @@ const post = (body: string) =>
 
 describe('route validation', () => {
   it('returns 400 { error } with x-demo-mock on a bad body', async () => {
-    const res = await pay(post(JSON.stringify({ name: 'alice-abcd.demo.eth', amount: -1 })));
+    const res = await pay(post(JSON.stringify({ name: 'alice-abcd.soter-demo.eth', amount: -1 })));
     expect(res.status).toBe(400);
     expect(res.headers.get('x-demo-mock')).toBe('1');
     expect(await res.json()).toEqual({ error: expect.stringContaining('amount') });
@@ -21,7 +21,7 @@ describe('route validation', () => {
 
   it('returns 400 on malformed JSON and a bad override signature', async () => {
     expect((await pay(post('{not json'))).status).toBe(400);
-    const res = await override(post(JSON.stringify({ name: 'alice-abcd.demo.eth', signature: 'x' })));
+    const res = await override(post(JSON.stringify({ name: 'alice-abcd.soter-demo.eth', signature: 'x' })));
     expect(res.status).toBe(400);
   });
 
@@ -38,7 +38,7 @@ describe('route validation', () => {
   });
 
   it('parses names, amounts and both signature forms', () => {
-    expect(parseName(' Alice-ABCD.demo.eth ')).toBe('alice-abcd.demo.eth');
+    expect(parseName(' Alice-ABCD.soter-demo.eth ')).toBe('alice-abcd.soter-demo.eth');
     expect(() => parseName('alice')).toThrow(/\.eth/);
     expect(parseAmount(5)).toBe('5');
     expect(parseAmount('2.5')).toBe('2.5');

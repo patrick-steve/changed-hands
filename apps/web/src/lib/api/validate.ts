@@ -23,7 +23,7 @@ function asObject(body: unknown): Record<string, unknown> {
 const ENS_NAME = /^(?=.{3,255}$)([a-z0-9-]+\.)+eth$/;
 const MAX_MESSAGE_LENGTH = 2000;
 
-/** A lowercase ENS name ending in .eth, e.g. "alice-7k2q.demo.eth". */
+/** A lowercase ENS name ending in .eth, e.g. "alice-7k2q.soter-demo.eth". */
 export function parseName(value: unknown, field = 'name'): string {
   if (typeof value !== 'string' || value.trim() === '') {
     throw bad(`"${field}" is required.`);
