@@ -161,7 +161,7 @@ function Result({ data, mock }: { data: MainnetVerdict; mock: boolean }) {
           )}
         </p>
       ) : (
-        <p className="lp-check__line">No re-registration by someone new on record. An agent paying it pays the same owner.</p>
+        <p className="lp-check__line">No re-registration by someone new on record.</p>
       )}
       {!mock && (
         <p className="lp-check__line">

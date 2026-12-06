@@ -34,7 +34,7 @@ export function verdictDay(ms: number): string {
 
 /** The plain-English verdict shown on the share page and returned by the MCP tool. */
 export function verdictSentence(v: MainnetVerdict): string {
-  if (!v.changedHands) return `${v.name} has not changed hands. Same owner since it was registered.`;
+  if (!v.changedHands) return `${v.name} has not changed hands: no re-registration by someone new on record.`;
   const when = v.reRegisteredAt ? ` on ${verdictDay(v.reRegisteredAt)}` : '';
   return `${v.name} changed hands${when}. It now belongs to someone new: don't pay it by name without checking.`;
 }

@@ -61,7 +61,7 @@ describe('verdictSentence', () => {
       "rate.eth changed hands on 1 Dec 2026. It now belongs to someone new: don't pay it by name without checking.",
     );
     expect(verdictSentence({ name: 'vitalik.eth', changedHands: false })).toBe(
-      'vitalik.eth has not changed hands. Same owner since it was registered.',
+      'vitalik.eth has not changed hands: no re-registration by someone new on record.',
     );
   });
 });

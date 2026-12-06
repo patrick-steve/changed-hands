@@ -108,7 +108,7 @@ describe('MCP server (/api/mcp)', () => {
     const r = (await (await post(call('vitalik.eth'))).json()).result;
     expect(r.isError).toBe(false);
     expect(r.structuredContent).toEqual({ name: 'vitalik.eth', changedHands: false });
-    expect(r.content[0].text).toContain('vitalik.eth has not changed hands. Same owner since it was registered.');
+    expect(r.content[0].text).toContain('vitalik.eth has not changed hands: no re-registration by someone new on record.');
   });
 
   it('tools/call: an invalid name is a friendly tool error, no chain read', async () => {

@@ -28,7 +28,7 @@ const shortHex = (v: string) => `${v.slice(0, 6)}…${v.slice(-4)}`;
 
 // One mainnet read per request, shared by generateMetadata and the page. Never throws.
 const check = cache(async (raw: string): Promise<Outcome> => {
-  const name = decode(raw).trim().toLowerCase();
+  const name = decode(raw).trim().toLowerCase().slice(0, 64);
   try {
     return { ok: true, verdict: await lookupVerdict(name) };
   } catch (err) {
@@ -40,10 +40,10 @@ type Props = { params: Promise<{ name: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { name } = await params;
-  const shown = decode(name).trim().toLowerCase();
+  const shown = decode(name).trim().toLowerCase().slice(0, 64);
   const out = await check(name);
   const title = out.ok
-    ? `${out.verdict.name}: ${out.verdict.changedHands ? "changed hands" : "same owner"} · Soter`
+    ? `${out.verdict.name}: ${out.verdict.changedHands ? "changed hands" : "not re-registered"} · Soter`
     : `Check ${shown} · Soter`;
   const description = out.ok ? verdictSentence(out.verdict) : out.message;
   return {
@@ -51,6 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description,
     openGraph: { title, description, siteName: "Soter", type: "website" },
     twitter: { card: "summary_large_image", title, description },
+    ...(out.ok ? {} : { robots: { index: false } }),
   };
 }
 
@@ -107,7 +108,7 @@ function Verdict({ v }: { v: MainnetVerdict }) {
           )}
         </dl>
       ) : (
-        <p className="lp-check__line">No re-registration by someone new on record. An agent paying it pays the same owner.</p>
+        <p className="lp-check__line">No re-registration by someone new on record.</p>
       )}
     </div>
   );
