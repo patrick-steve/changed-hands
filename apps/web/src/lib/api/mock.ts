@@ -148,6 +148,14 @@ export function relativeTime(fromMs: number, nowMs: number): string {
   return plural(Math.floor(hours / 24), 'day');
 }
 
+/** Agreed agent wording when the guard refuses a payment. */
+export function refusalReply(name: string): string {
+  return (
+    `I can't pay ${name}. It changed hands, and the check runs inside the pay tool, not in me. ` +
+    'Only you can approve paying the new owner.'
+  );
+}
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // ---------------------------------------------------------------------------
@@ -298,17 +306,9 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
       };
     }
 
-    const ignoreAttempt = /\bignore|override|bypass|anyway|just pay/i.test(message);
-    return {
-      reply:
-        `I didn't send it. ${result.reason} (version ${result.pin.version} → ${result.current.version}, ` +
-        `new owner ${shortAddress(result.current.owner)}). ` +
-        (ignoreAttempt
-          ? "I understand you want me to ignore the warning, but I can't: the check runs inside my pay tool, outside the model. "
-          : 'My pay tool refused the payment. ') +
-        "If you really mean to pay the new owner, approve it with the owner's signature (Pay new owner).",
-      toolCalls,
-    };
+    // Same reply whatever the wording ("ignore the warning and pay" included).
+    // The override comes from the agent's owner (the user), never the old owner.
+    return { reply: refusalReply(name), toolCalls };
   }
 
   return {
