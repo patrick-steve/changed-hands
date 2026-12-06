@@ -274,3 +274,5 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 .lp-tested__cap { margin: 12px 0 0; font-size: 15px; line-height: 22px; color: var(--ch-ink); max-width: 70ch; }
 .lp-tested__cap .link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 639px) { .lp-tested__rows { flex-direction: column; gap: 8px; } }
+/* phone: with the ledger on (M4) the governed section needs two screens again */
+@media (max-width: 639px) { #governed:has(.lp-ledger) { --hm: 2; } }
