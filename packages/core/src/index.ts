@@ -4,4 +4,5 @@ export type * from './types';
 export { decide, formatAgo, normalizeName, sameAddress, shortAddress } from './decide';
 export { FakeNameReader, FakePayer, InMemoryPinStore, fakeTxHash } from './fakes';
 export type { FakePayerCall } from './fakes';
-export { Guard, GuardInvariantError, OverrideRejectedError } from './guard';
+export { Guard, GuardInvariantError } from './guard';
+export { OverrideRejectedError, overrideMessage, verifyOverride } from './override';

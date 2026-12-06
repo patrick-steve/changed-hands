@@ -3,6 +3,7 @@
 // and the governed account accordingly. All I/O is injected; nothing here touches
 // the network directly.
 import { decide, normalizeName, sameAddress } from './decide';
+import { OverrideRejectedError, verifyOverride } from './override';
 import type {
   Decision,
   GuardDeps,
@@ -20,11 +21,6 @@ import type {
 /** Thrown when the governed account allows a payment the guard refused. Funds may have moved: alert loudly. */
 export class GuardInvariantError extends Error {
   override readonly name = 'GuardInvariantError';
-}
-
-/** Thrown when an override is missing a valid owner signature. Nothing is paid. */
-export class OverrideRejectedError extends Error {
-  override readonly name = 'OverrideRejectedError';
 }
 
 function errorMessage(e: unknown): string {
@@ -65,8 +61,7 @@ export class Guard {
     }
 
     if (opts.overrideBy) {
-      // Fail closed until owner-signature verification exists.
-      throw new OverrideRejectedError('Overrides are not supported by this guard');
+      return this.payWithOverride(base, key, current, pin, decision, amount, nowSec, opts.overrideBy);
     }
 
     switch (decision.kind) {
@@ -80,6 +75,44 @@ export class Guard {
       case 'refuse':
         return this.refuse(base, key, current, pin, decision, amount);
     }
+  }
+
+  /**
+   * Owner-signed override. The signature is verified first, whatever the decision,
+   * and an invalid or missing one throws before any pin, allowlist or pay call.
+   * A valid one re-pins to the current owner and version, allowlists and pays.
+   * It cannot unlock a name with nothing safe to pay (unregistered, expired, no address).
+   */
+  private async payWithOverride(
+    base: Base,
+    key: string,
+    current: NameSnapshot,
+    pin: Pin | null,
+    decision: Decision,
+    amount: string,
+    nowSec: number,
+    overrideBy: NonNullable<SafePayOptions['overrideBy']>,
+  ): Promise<SafePayResult> {
+    if (!current.owner) {
+      throw new OverrideRejectedError(`Override refused: ${decision.reason}`);
+    }
+    const signer = await verifyOverride({
+      name: key,
+      owner: current.owner,
+      version: current.version,
+      signature: overrideBy.signature,
+      claimedSigner: overrideBy.signer,
+      expectedSigner: this.overrideSigner,
+    });
+    if (decision.kind === 'refuse' && decision.code !== 'VERSION_CHANGED') {
+      throw new OverrideRejectedError(`Override refused: ${decision.reason}`);
+    }
+    const withOverride: Base = { ...base, override: { signer } };
+    if (decision.kind === 'refuse' || decision.kind === 'warn') {
+      withOverride.reason = `${decision.reason}; paying the new owner on the agent owner's signed override`;
+    }
+    if (decision.kind === 'pay') return this.payPinned(withOverride, key, current, pin, amount, nowSec);
+    return this.pinAndPay(withOverride, key, current, amount, nowSec);
   }
 
   /** Pin the current owner/version, allowlist the resolved address, then pay it. */

@@ -1,0 +1,211 @@
+import { privateKeyToAccount } from 'viem/accounts';
+import { describe, expect, it } from 'vitest';
+import { FakeNameReader, FakePayer, InMemoryPinStore } from '../src/fakes';
+import { Guard } from '../src/guard';
+import { OverrideRejectedError, overrideMessage } from '../src/override';
+import type { Hex } from '../src/types';
+import { ALICE, ALICE_HOT, BOB, NAME, NOW, snapshot } from './helpers';
+
+// Well-known throwaway test keys (anvil accounts 0 and 1). Never funded on any real network.
+const owner = privateKeyToAccount('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80');
+const stranger = privateKeyToAccount('0x59c6995e998f97a5a0044966f0934686d1dcce66e2b0bb5e3e2e5f14fa81b06e');
+
+function setup(opts: { overrideSigner?: Hex | null } = {}) {
+  const reader = new FakeNameReader([snapshot()]);
+  const store = new InMemoryPinStore();
+  const payer = new FakePayer();
+  const signer = opts.overrideSigner === null ? undefined : (opts.overrideSigner ?? owner.address);
+  const guard = new Guard({ reader, store, payer, clock: () => NOW, ...(signer ? { overrideSigner: signer } : {}) });
+  return { reader, store, payer, guard };
+}
+
+/** Pin to Alice, then Bob re-registers the name (version 1 → 2). */
+async function pinThenTake(s: ReturnType<typeof setup>) {
+  await s.guard.safePay(NAME, '5');
+  s.reader.update(NAME, { owner: BOB, resolvedAddress: BOB, version: 2n });
+}
+
+async function expectRejectedWithoutPaying(s: ReturnType<typeof setup>, p: Promise<unknown>, match: RegExp) {
+  const before = s.payer.calls.length;
+  const writes = s.store.writes.length;
+  const err = await p.catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(OverrideRejectedError);
+  expect((err as Error).message).toMatch(match);
+  expect(s.payer.calls.length).toBe(before); // no allow, no pay
+  expect(s.store.writes.length).toBe(writes); // no re-pin
+  expect(s.payer.isAllowed(BOB)).toBe(false);
+}
+
+describe('overrideMessage', () => {
+  it('builds the exact string, normalising name and owner', () => {
+    expect(overrideMessage(' Alice.Demo.ETH ', '0xB0B0000000000000000000000000000000000003', 2n)).toBe(
+      'changed-hands:override:alice.demo.eth:0xb0b0000000000000000000000000000000000003:2',
+    );
+  });
+});
+
+describe('Guard: owner-signed override', () => {
+  it('valid signature over the current owner and version: re-pins, allowlists and pays the new owner', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    const r = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } });
+
+    expect(r.verdict).toBe('paid');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'VERSION_CHANGED' });
+    expect(r.override).toEqual({ signer: owner.address });
+    expect(r.reason).toBe(
+      "alice.demo.eth changed hands: re-registered (version 1 → 2); paying the new owner on the agent owner's signed override",
+    );
+    expect(r.pin).toMatchObject({ owner: BOB, resolvedAddress: BOB, version: 2n });
+    expect(await s.store.get(NAME)).toEqual(r.pin);
+    expect(s.payer.allowCalls.map((c) => c.to)).toEqual([ALICE, BOB]);
+    expect(r.payment).toMatchObject({ to: BOB, amount: '5' });
+    expect(r.governance).toMatchObject({ status: 'allowed', reason: 'COMPLETED' });
+
+    // After the override the new pin governs: the next payment is a plain pay.
+    expect((await s.guard.safePay(NAME, '5')).decision.kind).toBe('pay');
+  });
+
+  it('accepts the signer address in any case', async () => {
+    const s = setup({ overrideSigner: owner.address.toLowerCase() as Hex });
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    const r = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } });
+    expect(r.verdict).toBe('paid');
+  });
+
+  it('a valid override also confirms a transfer warning', async () => {
+    const s = setup();
+    await s.guard.safePay(NAME, '5');
+    s.reader.update(NAME, { owner: BOB, resolvedAddress: BOB });
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 1n) });
+    const r = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } });
+    expect(r.decision.kind).toBe('warn');
+    expect(r.verdict).toBe('paid');
+    expect(r.pin).toMatchObject({ owner: BOB, version: 1n });
+  });
+
+  it('wrong signer: a stranger signing and claiming to be themselves is refused', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await stranger.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: stranger.address } }),
+      /is not the owner allowed to override/,
+    );
+  });
+
+  it("wrong signer: a stranger's signature claiming to be the owner is refused", async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await stranger.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /not the owner's signature/,
+    );
+  });
+
+  it('wrong message: a signature over another name is refused', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage('bob.demo.eth', BOB, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /not the owner's signature over "changed-hands:override:alice.demo.eth:0xb0b0/,
+    );
+  });
+
+  it('wrong message: a signature for a different owner is refused', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, ALICE_HOT, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /not the owner's signature/,
+    );
+  });
+
+  it('wrong message: a free-form signature is refused', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: 'yes, pay alice' });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /not the owner's signature/,
+    );
+  });
+
+  it('stale version: a signature for version 2 does not unlock a later re-registration (version 3)', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    s.reader.update(NAME, { version: 3n }); // re-registered again, same new owner
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /not the owner's signature over "changed-hands:override:alice.demo.eth:0xb0b0000000000000000000000000000000000003:3"/,
+    );
+  });
+
+  it('malformed signature is refused', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature: '0x1234', signer: owner.address } }),
+      /malformed signature/,
+    );
+  });
+
+  it('no overrideSigner configured: every override is refused', async () => {
+    const s = setup({ overrideSigner: null });
+    await pinThenTake(s);
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /no override signer is configured/,
+    );
+  });
+
+  it('cannot override an expired name, even with a valid signature', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    s.reader.update(NAME, { expiresAt: NOW - 1 });
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /Override refused: alice\.demo\.eth expired/,
+    );
+  });
+
+  it('cannot override an unregistered name', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    s.reader.update(NAME, { owner: null });
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /Override refused: alice\.demo\.eth is not registered/,
+    );
+  });
+
+  it('an invalid override is rejected even when the payment would have been allowed anyway', async () => {
+    const s = setup();
+    await s.guard.safePay(NAME, '5');
+    const signature = await stranger.signMessage({ message: overrideMessage(NAME, ALICE, 1n) });
+    await expectRejectedWithoutPaying(
+      s,
+      s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } }),
+      /not the owner's signature/,
+    );
+  });
+});
