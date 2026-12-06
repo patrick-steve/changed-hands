@@ -1,0 +1,72 @@
+import { CLAIMS } from "./claims";
+
+const ROWS = [
+  { pin: "the address", wrong: "Breaks every time the owner rotates wallets." },
+  { pin: "the token ID", wrong: "Changes on every ENSv2 role grant: constant false alarms." },
+  {
+    pin: "the ENSv2 version",
+    wrong: "Changes only when the name is re-registered. This is what we pin.",
+    ours: true,
+  },
+];
+
+export function WhyEnsv2() {
+  return (
+    <section
+      className="section ground-surface mo-lc"
+      id="ensv2"
+      data-moment="line-carries-colour"
+      aria-labelledby="ensv2-h"
+    >
+      <div className="wrap">
+        <div className="section-head lp-head-wide">
+          <h2 id="ensv2-h">
+            A raw address can&apos;t tell you it changed hands. <span className="muted">An ENSv2 name can.</span>
+          </h2>
+        </div>
+        <div className="grid lp-split">
+          <div className="span-6 lp-ensv2__text">
+            <table className="lp-table">
+              <thead>
+                <tr>
+                  <th scope="col">If you pin</th>
+                  <th scope="col">What happens</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ROWS.map((r) => (
+                  <tr key={r.pin} className={r.ours ? "is-ours" : undefined}>
+                    <th scope="row">{r.pin}</th>
+                    <td>{r.wrong}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {CLAIMS.M3.live && <p className="lp-ensv2__note">{CLAIMS.M3.delegation}</p>}
+          </div>
+          <div className="span-6 start-7">
+            <div
+              className="lp-ticket"
+              role="img"
+              aria-label="The ENSv2 version of alice.eth ticks from 1 to 2 when the name is re-registered."
+            >
+              <div className="lp-ticket__head">
+                <span className="mono">alice.eth</span>
+                <span>ENSv2 version</span>
+              </div>
+              <div className="lp-ticket__nums" aria-hidden="true">
+                <span className="lp-ticket__old">1</span>
+                <span className="lp-ticket__arrow">→</span>
+                <span className="lp-ticket__new">2</span>
+              </div>
+              <div className="lp-ticket__foot" aria-hidden="true">
+                <span>re-registered</span>
+                <span className="mono">new owner, new version</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
