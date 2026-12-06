@@ -256,3 +256,6 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
   #governed { --hm: 1; }
   .lp-check__row .btn { padding-inline: 16px; }
 }
+/* a name that isn't .eth or was never registered is information, not a failure */
+.lp-check__note { margin: 0; color: var(--ch-ink); }
+.lp-check__retry { background: none; border: 0; padding: 0; font: inherit; color: var(--ch-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

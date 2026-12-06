@@ -2,7 +2,7 @@
 // "Check any .eth name": the live mainnet history check, GET /api/check?name= (STEERING Pass 2.2).
 // The verdict, owners and tx come from the API; nothing is filled in here. While the API answers
 // with the x-demo-mock header, a "sample data" tag shows; it disappears when the real backend is on.
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { MainnetVerdict } from "@/lib/api/types";
 import { ChainLink, short, toMs } from "@/components/demo/ui";
 import { MAINNET } from "@/components/demo/copy";
@@ -10,7 +10,7 @@ import { MAINNET } from "@/components/demo/copy";
 type Load =
   | { s: "idle" }
   | { s: "loading"; name: string }
-  | { s: "error"; name: string; msg: string }
+  | { s: "error"; name: string; msg: string; retry: boolean }
   | { s: "ok"; data: MainnetVerdict; mock: boolean };
 
 // Pass 2.2 / -77: one name that changed hands, one that didn't, so the check visibly doesn't flag everything.
@@ -18,6 +18,14 @@ const EXAMPLES = ["rate.eth", "vitalik.eth"];
 
 const day = (t: number) =>
   new Date(toMs(t)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+// Every failure reads as a sentence (STEERING Pass 3 queue item 4); the API's raw text never shows.
+const TIMEOUT_MS = 8000;
+const LOOKS_LIKE_ETH = /^[^\s/]+\.eth$/;
+const SLOW = "Mainnet took too long to answer. Try again in a moment.";
+const BUSY = "Mainnet is busy right now. Try again in a moment.";
+const notEth = (name: string) => `“${name}” doesn't look like a .eth name. Try one like rate.eth.`;
+const unregistered = (name: string) => `${name} has never been registered, so there's no owner to change hands.`;
 
 function tidy(raw: string): string {
   const n = raw.trim().toLowerCase();
@@ -27,26 +35,37 @@ function tidy(raw: string): string {
 export function NameCheck() {
   const [value, setValue] = useState("");
   const [load, setLoad] = useState<Load>({ s: "idle" });
+  // Only the latest check may write the result (chips can be tapped quickly).
+  const latest = useRef(0);
 
   async function check(raw: string) {
     const name = tidy(raw);
     if (!name) return;
     setValue(name);
+    const id = ++latest.current;
+    const done = (next: Load) => {
+      if (id === latest.current) setLoad(next);
+    };
+    if (!LOOKS_LIKE_ETH.test(name)) {
+      done({ s: "error", name, msg: notEth(name), retry: false });
+      return;
+    }
     setLoad({ s: "loading", name });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
-      const r = await fetch(`/api/check?name=${encodeURIComponent(name)}`, { cache: "no-store" });
-      const body = (await r.json().catch(() => null)) as (MainnetVerdict & { error?: string }) | null;
+      const r = await fetch(`/api/check?name=${encodeURIComponent(name)}`, { cache: "no-store", signal: ctrl.signal });
+      const body = (await r.json().catch(() => null)) as MainnetVerdict | null;
+      if (r.status === 400) return done({ s: "error", name, msg: notEth(name), retry: false });
+      if (r.status === 404) return done({ s: "error", name, msg: unregistered(name), retry: false });
       if (!r.ok || !body || typeof body.changedHands !== "boolean") {
-        const msg =
-          r.status >= 400 && r.status < 500 && body?.error
-            ? body.error
-            : "The mainnet read didn't answer. Public RPCs flake; try it again.";
-        setLoad({ s: "error", name, msg });
-        return;
+        return done({ s: "error", name, msg: BUSY, retry: true });
       }
-      setLoad({ s: "ok", data: body, mock: r.headers.get("x-demo-mock") === "1" });
+      done({ s: "ok", data: body, mock: r.headers.get("x-demo-mock") === "1" });
     } catch {
-      setLoad({ s: "error", name, msg: "The mainnet read didn't answer. Public RPCs flake; try it again." });
+      done({ s: "error", name, msg: ctrl.signal.aborted ? SLOW : BUSY, retry: true });
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -92,7 +111,19 @@ export function NameCheck() {
 
       <div className="lp-check__result" aria-live="polite" aria-busy={busy}>
         {load.s === "loading" && <p className="muted">Reading {load.name} from mainnet…</p>}
-        {load.s === "error" && <p className="lp-check__error">{load.msg}</p>}
+        {load.s === "error" && (
+          <p className={load.retry ? "lp-check__error" : "lp-check__note"}>
+            {load.msg}
+            {load.retry && (
+              <>
+                {" "}
+                <button type="button" className="link lp-check__retry" onClick={() => void check(load.name)}>
+                  Check again
+                </button>
+              </>
+            )}
+          </p>
+        )}
         {load.s === "ok" && <Result data={load.data} mock={load.mock} />}
       </div>
     </div>
