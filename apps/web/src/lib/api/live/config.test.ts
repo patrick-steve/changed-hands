@@ -13,11 +13,11 @@ const env = { DEPLOYER_PRIVATE_KEY: DEPLOYER_KEY, AGENT_PRIVATE_KEY: AGENT_KEY }
 const ens = {
   network: 'sepolia',
   chainId: 11155111,
-  parent: 'changedhands-demo.eth',
+  parent: 'soter-demo.eth',
   owner: deployer,
   relayer: deployer,
   agent,
-  pins: { recordName: 'changedhands-demo.eth', key: 'changedhands.pins' },
+  pins: { recordName: 'soter-demo.eth', key: 'soter.pins' },
   userRegistry: '0x1111111111111111111111111111111111111111',
   permissionedResolver: '0x2222222222222222222222222222222222222222',
 };
@@ -38,10 +38,10 @@ describe('parseLiveConfig', () => {
     expect(cfg.agentKey).toBe(`0x${AGENT_KEY}`);
     expect(cfg.rpcUrl).toBe(DEFAULT_SEPOLIA_RPC_URL);
     expect(cfg.ens).toEqual({
-      parent: 'changedhands-demo.eth',
+      parent: 'soter-demo.eth',
       userRegistry: ens.userRegistry,
       permissionedResolver: ens.permissionedResolver,
-      pins: { recordName: 'changedhands-demo.eth', key: 'changedhands.pins' },
+      pins: { recordName: 'soter-demo.eth', key: 'soter.pins' },
     });
     expect(cfg.governance.token).toBe(gov.token.toLowerCase());
   });

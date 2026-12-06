@@ -17,7 +17,7 @@ The demo serves the in-memory mock until `DEMO_MOCK=0`. Then every demo route ru
 **2. On-chain setup** (both idempotent; rerun to resume or to re-mint MockUSDC after a `nuke()`):
 ```sh
 # ENS: register the demo parent (.eth, 28 days), its UserRegistry + PermissionedResolver,
-# relayer roles, and the agent's changedhands.pins setter role. AGENT_ADDRESS is required for the live demo.
+# relayer roles, and the agent's soter.pins setter role (default parent soter-demo.eth; DEMO_PARENT to change). AGENT_ADDRESS is required for the live demo.
 AGENT_ADDRESS=<address of AGENT_PRIVATE_KEY> pnpm -C packages/ens setup:sepolia        # -> deployments/sepolia.json
 # Bloxchain: governed BasicAccount + PayeeGate, agent role, MockUSDC funding.
 pnpm --filter @changed-hands/governance setup:sepolia                                  # -> deployments/sepolia-governance.json
@@ -28,4 +28,4 @@ Leave `RELAYER_ADDRESS` unset (the relayer must be the deployer). The setup take
 
 **4. Flip it on:** set `DEMO_MOCK=0` (Vercel env, then redeploy; or `DEMO_MOCK=0 pnpm --filter web dev`). Check: `POST /api/session` returns an `alice-xxxx.<parent>` name and no `x-demo-mock` header. Keep the governed account funded with MockUSDC; a payment that fails for lack of funds is a 502, never shown as a refusal.
 
-**Notes:** revoke is global for the demo agent and is restored by the next session. Routes have `maxDuration = 60`; a first pay takes ~3 Sepolia blocks. Roll back instantly by unsetting `DEMO_MOCK`.
+**Notes:** revoke is global for the demo agent and is restored by the next session. Routes have `maxDuration = 60`; a first pay, an override and a take each take ~3 Sepolia blocks. Write routes are rate limited per IP and globally (429). Roll back instantly by unsetting `DEMO_MOCK`.

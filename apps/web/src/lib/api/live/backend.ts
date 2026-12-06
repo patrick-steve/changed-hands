@@ -34,7 +34,7 @@ export interface LiveDeps {
   reader: NameReader;
   store: PinStore;
   agent: PaymentAgent;
-  /** The demo parent, e.g. changedhands-demo.eth. Only its direct children are demo names. */
+  /** The demo parent, e.g. soter-demo.eth. Only its direct children are demo names. */
   parent: string;
   chainId: number;
   /** The agent's human owner: the only override signer. */

@@ -37,7 +37,7 @@ export interface LiveConfig {
   agentKey: Hex;
   agent: Hex;
   ens: {
-    /** Demo parent, e.g. changedhands-demo.eth. Visitor names live under it. */
+    /** Demo parent, e.g. soter-demo.eth. Visitor names live under it. */
     parent: string;
     userRegistry: Hex;
     permissionedResolver: Hex;

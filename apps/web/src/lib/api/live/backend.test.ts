@@ -10,7 +10,7 @@ import { PartialTakeError } from '@changed-hands/ens';
 import { createLiveBackend, fileUnderPaidName, isApiError, scopeReader, type LiveDeps } from './backend';
 import { PendingTxs } from './sender';
 
-const PARENT = 'changedhands-demo.eth';
+const PARENT = 'soter-demo.eth';
 const TTL = 3600;
 // Hardhat account #0: a throwaway test key standing in for the agent's human owner.
 const owner = privateKeyToAccount('0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80');

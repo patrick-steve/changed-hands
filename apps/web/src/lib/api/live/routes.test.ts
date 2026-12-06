@@ -19,7 +19,7 @@ describe('DEMO_MOCK=0 without live config', () => {
     vi.stubEnv('DEMO_MOCK', '0');
     vi.stubEnv('DEPLOYER_PRIVATE_KEY', '');
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const name = 'alice-abcd.changedhands-demo.eth';
+    const name = 'alice-abcd.soter-demo.eth';
     const responses = await Promise.all([
       sessionRoute(post('/api/session', {})),
       payRoute(post('/api/pay', { name, amount: '5' })),

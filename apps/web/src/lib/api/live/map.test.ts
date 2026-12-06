@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { changedHandsReason, secToMs, toNameState, toPayResult, versionToNumber, ZERO_ADDRESS } from './map';
 
-const NAME = 'alice-7k2q.changedhands-demo.eth';
+const NAME = 'alice-7k2q.soter-demo.eth';
 const ALICE: Hex = '0x00000000000000000000000000000000000a11ce';
 const BURNER: Hex = '0x000000000000000000000000000000000000b0b0';
 const NOW = 1_800_000_000; // unix seconds
