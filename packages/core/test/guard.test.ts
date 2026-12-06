@@ -141,9 +141,26 @@ describe('Guard: later payments (pay)', () => {
     expect((await guard.safePay(NAME, '5')).verdict).toBe('paid');
   });
 
+  it('a name stranded by a failed allow() (pin written, address not allowlisted) is allowlisted on the next pay', async () => {
+    const { guard, payer, store } = setup();
+    payer.allowFailsWith = new Error('allow tx reverted');
+    await expect(guard.safePay(NAME, '5')).rejects.toThrow('allow tx reverted');
+    expect(store.writes).toHaveLength(1); // the pin was written
+    expect(payer.allowlisted(ALICE)).toBe(false);
+
+    payer.allowFailsWith = null;
+    const r = await guard.safePay(NAME, '5');
+    expect(r.decision.kind).toBe('pay');
+    expect(r.verdict).toBe('paid');
+    expect(r.allow?.to).toBe(ALICE);
+    expect(store.writes).toHaveLength(1); // no re-pin needed
+  });
+
   it('reports refused if the governed account rejects a pay the guard approved', async () => {
     const store = new InMemoryPinStore([pinOf()]);
-    const payer = new FakePayer(); // ALICE not allowlisted
+    // An account that claims ALICE is allowlisted but still rejects the payment.
+    const fake = new FakePayer();
+    const payer = { allow: (to: Hex) => fake.allow(to), pay: (to: Hex, a: string) => fake.pay(to, a), isAllowed: async () => true };
     const guard = new Guard({ reader: new FakeNameReader([snapshot()]), store, payer, clock: () => NOW });
     const r = await guard.safePay(NAME, '5');
     expect(r.decision.kind).toBe('pay');

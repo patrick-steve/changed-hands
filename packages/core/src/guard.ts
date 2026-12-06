@@ -163,6 +163,11 @@ export class Guard {
       const failed = await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
       if (failed) return failed;
       result.allow = { to, ...(await this.payer.allow(to)) };
+    } else if (!(await this.payer.isAllowed(to))) {
+      // Pinned but not allowlisted: an earlier allow() failed after the pin write.
+      // The pin already covers this exact address, so finish the job instead of
+      // leaving the name stranded.
+      result.allow = { to, ...(await this.payer.allow(to)) };
     }
     return settle(result, await this.payer.pay(to, amount), to, amount);
   }
