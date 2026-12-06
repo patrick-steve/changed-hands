@@ -25,6 +25,9 @@ importers:
       react-dom:
         specifier: 19.1.0
         version: 19.1.0(react@19.1.0)
+      viem:
+        specifier: 2.58.10
+        version: 2.58.10(typescript@5.9.3)
     devDependencies:
       '@eslint/eslintrc':
         specifier: '3'
