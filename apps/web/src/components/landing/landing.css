@@ -205,6 +205,9 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 @media (max-width: 1279px) and (min-width: 1024px) { .lp-step .lp-step__panel { --p-h: 180px; } }
 @media (max-width: 1023px) { .lp-step .lp-step__panel { --p-h: 150px; } }
 @media (max-width: 639px) { .lp-step .lp-step__panel { --p-h: 96px; } .lp-frag dt { color: var(--ground-ink, var(--ink)); } }
+/* phone: the kit's .panel (padding 0, display block) loads after this file, so the panel's own inset
+   needs the extra class to apply; without it the fragment sits on the panel edge and the card crops it */
+@media (max-width: 639px) { .lp-step .lp-step__panel { display: flex; align-items: flex-start; padding: 12px; } }
 /* ENSv2 fits its screen at 1440: a touch less air in the table */
 .lp-table th, .lp-table td { padding: 12px; }
 /* receipt rows without a real Sepolia hash are marked as examples (STEERING: mock data must look mock) */
