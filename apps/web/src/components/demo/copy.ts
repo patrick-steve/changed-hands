@@ -6,7 +6,7 @@
 export const CLAIMS = {
   /** M3: pins written as ENS records through a delegated EAC role; owner can revoke it. */
   M3: {
-    pinRecord: "Written into your ENS name by the agent, with a role you delegated.",
+    pinRecord: "Kept in one text record, changedhands.pins, in your ENS name. The agent's role can write that key and nothing else.",
     revokeTitle: "Owner controls",
     revokeBody: "The agent writes pins with a role you delegated. One transaction takes it back.",
     revokeButton: "Revoke the agent's role",
@@ -23,9 +23,9 @@ export const CLAIMS = {
 
 export const COPY = {
   h1: "Steal Alice's name.",
-  sub: "Your AI agent pays Alice by her ENS name. Take the name, then watch what the agent does next. Every step is a real Sepolia transaction.",
+  sub: "Your AI agent pays Alice by her ENS name. Take the name, then watch what the agent does next. Every payment and takeover is a real Sepolia transaction.",
   payoff: "Your agent just refused to pay you.",
-  payoffSub: "On mainnet this happens about 75 times a day.",
+  payoffSub: "On mainnet, about 75 ENS names change hands every day.",
   payoffSource: "ENSv2 mainnet registrations, 27 Oct–5 Dec 2026",
   mockBadge: "Mock data",
   slowNetwork: "Sepolia is slow right now.",
