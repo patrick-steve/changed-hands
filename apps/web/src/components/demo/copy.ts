@@ -29,6 +29,7 @@ export const COPY = {
   payoffSub: "On mainnet, about 75 ENS names change hands every day.",
   payoffSource: "ENSv2 mainnet registrations, 27 Oct–5 Dec 2026",
   mockBadge: "Mock data",
+  firstRun: "Three clicks, about a minute: pay Alice, steal her name, then watch your agent refuse to pay you.",
   slowNetwork: "Sepolia is slow right now.",
 } as const;
 

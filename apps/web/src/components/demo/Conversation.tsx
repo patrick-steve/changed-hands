@@ -92,12 +92,12 @@ function PaidReceipt({ r, demo }: { r: PayResult; demo: Demo }) {
         <p className="text-[15px] text-ink">
           Paid {r.payment?.amount ?? "5"} USDC to {demo.ownerLabel(r.payment?.to ?? r.current.owner)}
         </p>
-        {r.payment && <ChainLink value={r.payment.txHash} label="payment tx" className="ml-auto" />}
+        {r.payment && <ChainLink value={r.payment.txHash} prefix="payment tx" className="ml-auto" />}
       </div>
       {r.governance?.approvalTx && (
         <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-ink">
           You approved {demo.ownerLabel(r.pin.owner)} once <span aria-hidden className="text-muted">·</span>
-          <ChainLink value={r.governance.approvalTx} label="approval tx" />
+          <ChainLink value={r.governance.approvalTx} prefix="approval tx" />
         </p>
       )}
       <p className="mt-1.5 font-mono text-[13px] text-muted">
@@ -180,7 +180,7 @@ function MessageView({ m, demo, latestRefusalId }: { m: Msg; demo: Demo; latestR
             <span>
               you: <ChainLink value={m.take.newOwner} kind="address" />
             </span>
-            {m.take.txHash.length > 4 && <ChainLink value={m.take.txHash} label="re-registration tx" />}
+            {m.take.txHash.length > 4 && <ChainLink value={m.take.txHash} prefix="re-registration tx" />}
           </p>
         </div>
       );
@@ -203,7 +203,7 @@ function MessageView({ m, demo, latestRefusalId }: { m: Msg; demo: Demo; latestR
     case "revoke":
       return (
         <p className="ch-msg-in text-[15px] text-muted">
-          You revoked the agent&apos;s role. <ChainLink value={m.txHash} label="revoke tx" />
+          You revoked the agent&apos;s role. <ChainLink value={m.txHash} prefix="revoke tx" />
         </p>
       );
   }
@@ -294,6 +294,8 @@ function Dock({ demo }: { demo: Demo }) {
   }, [step, busy]);
 
   const qrOpen = step === "take" && showQR;
+  // Async judges get no explanation: until the first click, one line says what to do and the button pulses.
+  const firstRun = step === "pay" && demo.messages.length === 0;
   useEffect(() => {
     demo.actions.setWatching(qrOpen);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -343,6 +345,7 @@ function Dock({ demo }: { demo: Demo }) {
           <p className="text-[13px] text-muted">
             Step {n} of {MAIN.length} · {def.label}
           </p>
+          {firstRun && <p className="mt-1 text-[16px] text-ink">{COPY.firstRun}</p>}
           {step === "take" && (
             <p className="mt-1 text-[16px] text-ink">Alice let the name lapse. Grab it before anyone else does.</p>
           )}
@@ -350,7 +353,12 @@ function Dock({ demo }: { demo: Demo }) {
             <p className="mt-1 text-[16px] text-ink">The name is yours now. Ask the agent to pay Alice again, the way it always does.</p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button ref={primaryRef} onClick={go} disabled={busy || demo.boot !== "ready"} className="max-sm:w-full">
+            <Button
+              ref={primaryRef}
+              onClick={go}
+              disabled={busy || demo.boot !== "ready"}
+              className={cx("max-sm:w-full", firstRun && "ch-pulse")}
+            >
               {def.button(demo.name)}
             </Button>
             {step === "take" && (
@@ -399,7 +407,8 @@ function FreeChat({ demo }: { demo: Demo }) {
   );
 }
 
-export function Conversation({ demo }: { demo: Demo }) {
+/** `record`: /demo?record=1 hides free-text chat so video frames stay clean. */
+export function Conversation({ demo, record = false }: { demo: Demo; record?: boolean }) {
   const endRef = useRef<HTMLDivElement>(null);
   const count = demo.messages.length;
   const mounted = useRef(false);
@@ -430,7 +439,7 @@ export function Conversation({ demo }: { demo: Demo }) {
       ))}
       <div ref={endRef} className="scroll-mb-24" />
       <Dock demo={demo} />
-      {demo.boot === "ready" && <FreeChat demo={demo} />}
+      {demo.boot === "ready" && !record && <FreeChat demo={demo} />}
     </div>
   );
 }
