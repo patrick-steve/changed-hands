@@ -152,6 +152,11 @@ function PinCard({ demo }: { demo: Demo }) {
           {pin.recordTx && CLAIMS.M3.pinRecord && (
             <p className="pt-1 text-[13px] text-muted">{CLAIMS.M3.pinRecord}</p>
           )}
+          {pin.recordWriteFailed && CLAIMS.M3.revokedBody && (
+            <p className="pt-1 text-[13px] text-refuse">
+              The agent tried to write this pin to your name and failed: you revoked its role.
+            </p>
+          )}
         </dl>
       )}
     </Panel>
@@ -165,7 +170,7 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
       <Stamp kind={ok ? "allowed" : "rejected"} />
       <p className="flex flex-wrap items-baseline gap-x-1.5 text-[13px]">
         <span className={cx("font-mono", ok ? "text-allow" : "text-refuse")}>
-          {ok ? "completed" : `reverted${row.reason ? `: ${row.reason}` : ""}`}
+          {ok ? (row.reason ?? "COMPLETED") : `reverted${row.reason ? `: ${row.reason}` : ""}`}
         </span>
         <span aria-hidden className="text-muted">·</span>
         <ChainLink value={row.txHash} label="tx" />
