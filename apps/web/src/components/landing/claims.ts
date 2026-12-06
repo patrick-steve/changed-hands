@@ -34,8 +34,10 @@ export const CLAIMS = {
 
   /** M4: the agent pays from a Bloxchain governed account; allowed vs rejected on-chain. */
   M4: {
-    live: false,
+    live: true, // -a9: PayeeGate merged, 6 Dec. Receipts stay tagged Example until real Sepolia hashes exist.
     refusePrimitive: "Bloxchain governed account",
+    /** Pass 3.1: the agent's custom role can sign only pay(address,uint256). */
+    roleCall: "pay",
     body: "Your agent pays from a Bloxchain governed account that can pay through one rule only: the payee must be pinned. You approve a new payee once. After that, your agent pays them on its own. If the name changes hands, the contract rejects the payment on-chain, and only you can approve the new owner.",
     receipts: {
       allowed: { detail: "COMPLETED", txHash: undefined as Hex | undefined },
@@ -59,6 +61,20 @@ export const CLAIMS = {
       "Type any .eth name and Soter reads its history from mainnet: did it change hands, from whom, and in which transaction.",
     fallbackPrimitive: "mainnet registration history",
   },
+} as const;
+
+/**
+ * "Built and tested" strip above the closing CTA (-77). Counts from the suites on main, 6 Dec:
+ * packages/core vitest (109), packages/agent vitest (97 passed, 1 skipped), packages/governance
+ * fork config (19 tests, run with FORK=1). Update here if the numbers move.
+ */
+export const TESTED = {
+  rows: [
+    { count: 109, label: "tests", what: "payment guard" },
+    { count: 97, label: "tests", what: "agent loop" },
+    { count: 19, label: "fork tests", what: "Bloxchain governed account" },
+  ],
+  caption: "Every guard, chain and agent package went through independent adversarial review before merging.",
 } as const;
 
 export function publishLine(): string {
