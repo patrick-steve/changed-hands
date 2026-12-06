@@ -7,11 +7,14 @@ import { getAddress, keccak256, toHex, zeroAddress, type Address } from 'viem';
 import { SEPOLIA } from '../../src/addresses';
 import { demoRegistry, type DemoRegistry } from '../../src/demo-registry';
 import { createNameReader } from '../../src/reader';
+import { hasPinRole } from '../../src/pin-role';
+import { EnsPinStore } from '../../src/pin-store';
 import { setupDemoParent, type DemoDeployment } from '../../src/setup';
 import { FORK, startFork, type Fork } from './hardhat';
 
 const DEPLOYER: Address = getAddress('0x00000000000000000000000000000000de910ae1');
 const RELAYER: Address = getAddress('0x000000000000000000000000000000000000ae1a');
+const AGENT: Address = getAddress('0x00000000000000000000000000000000000a6e17');
 const ALICE: Address = getAddress('0x000000000000000000000000000000000000a11c');
 const BURNER: Address = getAddress('0x000000000000000000000000000000000000b04e');
 const MALLORY: Address = getAddress('0x0000000000000000000000000000000000ba0bad');
@@ -30,6 +33,7 @@ describe.skipIf(!FORK)('demo registry on a Sepolia fork', () => {
       {
         parentLabel,
         relayer: RELAYER,
+        agent: AGENT,
         secretSeed: keccak256(toHex('fork-test-seed')),
         wait: fork.warp,
         log: (l) => {
@@ -108,6 +112,20 @@ describe.skipIf(!FORK)('demo registry on a Sepolia fork', () => {
     expect(s.owner).toBe(BURNER); // registry: the new owner, version 1
     expect(s.version).toBe(1n);
     expect(s.resolvedAddress).toBe(ALICE); // wildcard fallback to the parent's resolver: stale
+  });
+
+  it('setup delegates the pins key: the agent pins alice under the parent, the guard reads it back', async () => {
+    expect(deployment.pins).toEqual({ recordName: deployment.parent, key: 'changedhands.pins' });
+    expect(await hasPinRole(fork.publicClient, { resolver: deployment.permissionedResolver, agent: AGENT })).toBe(true);
+    const store = new EnsPinStore({
+      publicClient: fork.publicClient,
+      walletClient: await fork.walletFor(AGENT),
+      resolver: deployment.permissionedResolver,
+      recordName: deployment.pins!.recordName,
+    });
+    const now = await reader.read(`alice.${deployment.parent}`);
+    await store.put({ name: now.name, owner: now.owner!, resolvedAddress: now.resolvedAddress!, version: now.version, pinnedAt: now.readAt });
+    expect(await store.get(now.name)).toMatchObject({ owner: BURNER, version: 1n });
   });
 
   // Runs last: it lets the parent lapse, which ends every other story above.
