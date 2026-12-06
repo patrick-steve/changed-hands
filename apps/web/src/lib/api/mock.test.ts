@@ -43,6 +43,7 @@ describe('mock demo engine: the full story', () => {
       reason: 'COMPLETED',
     });
     expect(result.governance.txHash).toMatch(TX_HASH);
+    expect(result.governance.approvalTx).toMatch(TX_HASH);
     expect(result.payment).toMatchObject({ amount: '5', to: MOCK_OWNER_A });
     expect(result.pin).toMatchObject({ name, owner: MOCK_OWNER_A, version: 0 });
     expect(result.pin.recordTx).toMatch(TX_HASH);
@@ -108,11 +109,15 @@ describe('mock demo engine: the full story', () => {
     const result = await backend.override({ name, signature: 'demo-owner' });
     expect(result.verdict).toBe('paid');
     expect(result.governance.status).toBe('allowed');
+    expect(result.governance.approvalTx).toMatch(TX_HASH);
     expect(result.payment?.to).toBe(take.newOwner);
     expect(result.pin).toMatchObject({ owner: take.newOwner, version: 1 });
 
-    // The guard now trusts the re-pinned owner, so a second override is a 409.
-    expect((await backend.pay({ name, amount: '5' })).verdict).toBe('paid');
+    // The guard now trusts the re-pinned owner (no new approval needed),
+    // so a second override is a 409.
+    const again = await backend.pay({ name, amount: '5' });
+    expect(again.verdict).toBe('paid');
+    expect(again.governance.approvalTx).toBeUndefined();
     await expect(backend.override({ name, signature: 'demo-owner' })).rejects.toMatchObject({
       status: 409,
     });

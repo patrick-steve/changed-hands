@@ -37,6 +37,7 @@ interface PayResult {
   governance: {                   // Bloxchain, on-chain either way
     status: 'allowed' | 'rejected'; txHash: Hex; account: Hex;
     reason?: string;              // governed account's own revert reason / status, verbatim: "TargetNotWhitelisted" | "COMPLETED"
+    approvalTx?: Hex;             // owner's on-chain approval whitelisting the payee: set on the first pay and on override
   };
   reRegistrationTx?: Hex;
 }

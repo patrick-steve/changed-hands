@@ -255,7 +255,17 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
       ? " The pin record write failed: the owner revoked the agent's pin-writing role."
       : '';
 
-  function paid(s: MockSession, amount: string, reason: string, pin: Pin): PayResult {
+  /**
+   * A paid result. `newPayee` marks a payee the governed account has not
+   * seen before (first pay, override), which needs the owner's approval tx.
+   */
+  function paid(
+    s: MockSession,
+    amount: string,
+    reason: string,
+    pin: Pin,
+    { newPayee = false }: { newPayee?: boolean } = {},
+  ): PayResult {
     return {
       verdict: 'paid',
       reason: reason + pinWriteNote(pin),
@@ -267,6 +277,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
         txHash: randomTxHash(),
         account: MOCK_GOVERNED_ACCOUNT,
         reason: 'COMPLETED', // MOCK: Bloxchain status on success
+        ...(newPayee ? { approvalTx: randomTxHash() } : {}),
       },
     };
   }
@@ -283,6 +294,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
         amount,
         `First payment to ${name}: pinned owner ${shortAddress(s.owner)} at ENSv2 version ${s.version}.`,
         pin,
+        { newPayee: true },
       );
     }
 
@@ -420,6 +432,7 @@ export function createMockBackend(options: MockBackendOptions = {}): DemoBackend
         s.lastAmount ?? '5',
         `Owner approved paying the current owner of ${name}. Re-pinned at ENSv2 version ${s.version}.`,
         pin,
+        { newPayee: true },
       );
     },
 

@@ -67,6 +67,11 @@ export interface PayResult {
      * e.g. "TargetNotWhitelisted" when rejected, "COMPLETED" when allowed.
      */
     reason?: string;
+    /**
+     * The owner's on-chain approval that whitelists the payee. Set on the
+     * first pay to a name and on an override (new payee).
+     */
+    approvalTx?: Hex;
   };
   reRegistrationTx?: Hex;
 }
