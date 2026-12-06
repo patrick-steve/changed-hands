@@ -3,7 +3,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, isExpired } from "./api";
 import { STEPS, type StepId } from "./copy";
 import type { Hex, NameState, PayResult, TakeResult } from "./types";
 
@@ -40,6 +40,8 @@ export interface Failure {
   message: string;
   /** The text we tried to send, so Retry resends exactly it. */
   text?: string;
+  /** The server forgot this demo name (404 "Unknown demo name"): only Start over helps. */
+  expired?: boolean;
 }
 
 interface Persisted {
@@ -297,7 +299,7 @@ export function useDemo() {
       await fn(d);
       d({ t: "fail", failure: null });
     } catch (e) {
-      d({ t: "fail", failure: { action, message: errorMessage(e), text } });
+      d({ t: "fail", failure: { action, message: errorMessage(e), text, expired: isExpired(e) } });
     } finally {
       d({ t: "busy", busy: null });
     }
@@ -403,7 +405,7 @@ export function useDemo() {
 
   const retry = useCallback(() => {
     const f = stRef.current.failure;
-    if (!f) return;
+    if (!f || f.expired) return;
     if (f.action === "take") return void take();
     if (f.action === "revoke") return void revoke();
     if (f.action === "override" && f.text) {

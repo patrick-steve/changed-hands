@@ -124,6 +124,11 @@ export const api = {
   stats: () => request<StatsResult>("GET", "/api/stats"),
 };
 
+/** 404 "Unknown demo name": the server no longer knows this session. Retrying can't help; start over. */
+export function isExpired(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 404 && /unknown demo name/i.test(e.message);
+}
+
 export function errorMessage(e: unknown): string {
   if (e instanceof ApiError) return e.message;
   return "Something went wrong.";

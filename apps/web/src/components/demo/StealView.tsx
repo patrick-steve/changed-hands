@@ -2,7 +2,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, isExpired } from "./api";
+import { COPY } from "./copy";
 import { VersionNumeral } from "./Rail";
 import type { NameState, TakeResult } from "./types";
 import { Button, ChainLink, RetryNote, Skeleton } from "./ui";
@@ -20,7 +21,7 @@ export function StealView({ name }: { name: string }) {
     try {
       setState(await api.state(name));
     } catch (e) {
-      setLoadErr(errorMessage(e));
+      setLoadErr(isExpired(e) ? COPY.expiredPhone : errorMessage(e));
     }
   }, [name]);
 
@@ -44,7 +45,7 @@ export function StealView({ name }: { name: string }) {
       setTook(r);
       setState((s) => (s ? { ...s, owner: r.newOwner, resolvedAddress: r.newOwner, version: r.versionAfter } : s));
     } catch (e) {
-      setErr(errorMessage(e));
+      setErr(isExpired(e) ? COPY.expiredPhone : errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -62,7 +63,11 @@ export function StealView({ name }: { name: string }) {
 
       <section className="mt-6 rounded-md border border-line bg-paper px-4 py-4">
         {loadErr ? (
-          <RetryNote title="Couldn't read the name." detail={loadErr} onRetry={load} />
+          loadErr === COPY.expiredPhone ? (
+            <RetryNote title={COPY.expiredPhone} />
+          ) : (
+            <RetryNote title="Couldn't read the name." detail={loadErr} onRetry={load} />
+          )
         ) : !state ? (
           <div className="space-y-2">
             <Skeleton className="h-5 w-40" />
@@ -105,7 +110,12 @@ export function StealView({ name }: { name: string }) {
           <p className="text-[17px] text-ink">Someone already took this name. Look at the big screen.</p>
         ) : (
           <>
-            {err && <RetryNote title="The takeover didn't go through." detail={err} onRetry={take} />}
+            {err &&
+              (err === COPY.expiredPhone ? (
+                <RetryNote title={COPY.expiredPhone} />
+              ) : (
+                <RetryNote title="The takeover didn't go through." detail={err} onRetry={take} />
+              ))}
             {!err && (
               <Button full onClick={take} busy={busy} disabled={!state}>
                 {busy ? `Re-registering · ${elapsed} s` : "Take this name"}

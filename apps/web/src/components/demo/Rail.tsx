@@ -243,7 +243,7 @@ function Ledger({ demo }: { demo: Demo }) {
 function OwnerControls({ demo }: { demo: Demo }) {
   if (!CLAIMS.M3.revokeTitle) return null;
   const busy = demo.busy?.action === "revoke";
-  const failed = demo.failure?.action === "revoke";
+  const failed = demo.failure?.action === "revoke" && !demo.failure.expired;
   return (
     <Panel title={CLAIMS.M3.revokeTitle}>
       {demo.revoked ? (
