@@ -2,7 +2,8 @@
 // Tokens: apps/web/src/app/globals.css, spec: apps/web/DESIGN.md.
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { onMockChange } from "./api";
 import type { Hex } from "./types";
 import { SEPOLIA } from "./copy";
 
@@ -78,6 +79,18 @@ export function ChainLink({
   prefix?: string;
   className?: string;
 }) {
+  const [mock, setMock] = useState(false);
+  useEffect(() => onMockChange((m) => setMock(m === "server")), []);
+  // Mock hashes don't exist on Sepolia: a link would open "not found" and read as fake proof.
+  // While the API serves mock data, show the hash as plain text. Mainnet links are real, so they stay.
+  if (mock && explorer === SEPOLIA) {
+    return (
+      <span className={cx("font-mono text-[13px] text-ink", className)} title={value}>
+        {prefix && <span className="font-sans text-muted">{prefix} </span>}
+        {label ?? short(value)}
+      </span>
+    );
+  }
   return (
     <a
       href={`${explorer}/${kind}/${value}`}
