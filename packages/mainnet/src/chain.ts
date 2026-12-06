@@ -1,6 +1,6 @@
-import { createPublicClient, http, namehash, parseAbi, zeroAddress, type PublicClient } from 'viem';
+import { createPublicClient, hexToBigInt, http, labelhash, namehash, parseAbi, zeroAddress, type PublicClient } from 'viem';
 import { mainnet } from 'viem/chains';
-import { DEFAULT_RPC_URL, ENS_REGISTRY_V1, NAME_WRAPPER_V1, REQUEST_TIMEOUT_MS } from './constants';
+import { BASE_REGISTRAR_V1, DEFAULT_RPC_URL, ENS_REGISTRY_V1, ETH_REGISTRY_V2, NAME_WRAPPER_V1, REQUEST_TIMEOUT_MS } from './constants';
 import type { Hex } from './types';
 
 let client: PublicClient | undefined;
@@ -21,6 +21,10 @@ export function getClient(): PublicClient {
 
 const registryAbi = parseAbi(['function owner(bytes32 node) view returns (address)']);
 const wrapperAbi = parseAbi(['function ownerOf(uint256 id) view returns (address)']);
+const stateAbi = parseAbi([
+  'function getState(uint256 anyId) view returns ((uint8 status, uint64 expiry, address latestOwner, uint256 tokenId, uint256 resource))',
+]);
+const baseRegistrarAbi = parseAbi(['function nameExpires(uint256 id) view returns (uint256)']);
 
 const isZero = (a: string) => a.toLowerCase() === zeroAddress;
 
@@ -45,3 +49,34 @@ export async function getV1Owner(label: string): Promise<Hex | null> {
   return owner;
 }
 
+/** ETHRegistry `Status` enum. */
+export const STATUS = { AVAILABLE: 0, RESERVED: 1, REGISTERED: 2 } as const;
+
+export interface RegistryState {
+  status: number;
+  expiry: number;
+  latestOwner: Hex;
+  tokenId: bigint;
+}
+
+/** Current ENSv2 state of a label from the ETHRegistry (latest block, not archive data). */
+export async function getRegistryState(label: string): Promise<RegistryState> {
+  const s = await getClient().readContract({
+    address: ETH_REGISTRY_V2,
+    abi: stateAbi,
+    functionName: 'getState',
+    args: [hexToBigInt(labelhash(label))],
+  });
+  return { status: s.status, expiry: Number(s.expiry), latestOwner: s.latestOwner, tokenId: s.tokenId };
+}
+
+/** ENSv1 BaseRegistrar expiry (unix s); 0 means the name never existed in ENSv1. */
+export async function getV1Expiry(label: string): Promise<number> {
+  const e = await getClient().readContract({
+    address: BASE_REGISTRAR_V1,
+    abi: baseRegistrarAbi,
+    functionName: 'nameExpires',
+    args: [hexToBigInt(labelhash(label))],
+  });
+  return Number(e);
+}

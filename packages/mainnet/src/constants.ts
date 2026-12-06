@@ -2,6 +2,7 @@ import type { Hex } from './types';
 
 export const DEFAULT_RPC_URL = 'https://ethereum-rpc.publicnode.com';
 export const BLOCKSCOUT_BASE = 'https://eth.blockscout.com';
+export const BENS_BASE = 'https://bens.services.blockscout.com';
 
 // ENSv2 (mainnet, live since 27 Oct 2026)
 export const ETH_REGISTRAR_V2: Hex = '0xd6d8369e55c94ae8afa714e6cf7ab5be54d5cc81';
