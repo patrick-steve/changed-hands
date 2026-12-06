@@ -2,6 +2,7 @@ import { ChainLink, Stamp } from "@/components/demo/ui";
 import { SEPOLIA } from "@/components/demo/copy";
 import { CLAIMS } from "./claims";
 import { NoTalk, NoTalkChat } from "./NoTalk";
+import { Tested } from "./Tested";
 
 // Steering sections 5 and 6 share one screen: the account can't overspend (left), and the agent
 // can't be argued past the check (right). Until -a9 confirms M4, only the no-talk half shows, as a
@@ -23,6 +24,7 @@ export function Governed() {
               <NoTalkChat />
             </div>
           </div>
+          <Tested />
         </div>
       </section>
     );
@@ -81,6 +83,7 @@ export function Governed() {
             <NoTalk />
           </div>
         </div>
+        <Tested />
       </div>
     </section>
   );
