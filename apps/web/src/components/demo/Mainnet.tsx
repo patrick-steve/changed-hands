@@ -171,7 +171,7 @@ export function Mainnet() {
       <h2 id="mainnet-h" className="font-display text-[clamp(26px,3vw,34px)] leading-tight tracking-[-0.035em] text-ink">
         This already happens on mainnet.
       </h2>
-      <p className="mt-2 max-w-[60ch] text-[16px] text-muted">The same check, run against real .eth names. Read live from Ethereum.</p>
+      <p className="mt-2 max-w-[60ch] text-[16px] text-muted">The same question, asked of real .eth names: did it change hands? Read live from Ethereum.</p>
       <div className="mt-8 grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
         <Mute />
         <div>

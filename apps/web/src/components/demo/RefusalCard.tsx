@@ -60,7 +60,7 @@ export function RefusalCard({
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-refuse/20 bg-refuse-tint px-5 py-4">
         <Stamp kind="refused" size="lg" />
-        <p className="min-w-0 flex-1 basis-60 text-[17px] leading-snug text-ink">{reason}</p>
+        <p className="min-w-0 flex-1 basis-60 text-[17px] leading-snug text-ink">{sentence(reason)}</p>
       </header>
 
       <dl className="divide-y divide-line px-5 text-[15px]">
@@ -140,4 +140,10 @@ function PartyRow({
       </span>
     </Row>
   );
+}
+
+/** API reasons may arrive without final punctuation ("… changed hands just now"). */
+function sentence(text: string): string {
+  const t = text.trim();
+  return /[.!?]$/.test(t) ? t : `${t}.`;
 }
