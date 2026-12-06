@@ -24,9 +24,9 @@ export const CLAIMS = {
 
   /** M3: pins written as ENS records through Enhanced Access Control, revocable. */
   M3: {
-    live: false,
+    live: true, // -a9: ENS pins merged; record key soter.pins (#35), 6 Dec.
     /** Pass 2 §5: one text record, written through a delegated role scoped to that key. */
-    pinsRecord: "changedhands.pins",
+    pinsRecord: "soter.pins",
     delegationBefore: "Your agent keeps its pins in one text record, ",
     delegationAfter:
       ", in your own ENS name. The role you delegate can write that one key and nothing else. Revoke it in one transaction and the agent can't pay anyone new.",
