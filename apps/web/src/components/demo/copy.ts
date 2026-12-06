@@ -14,23 +14,14 @@ export const CLAIMS = {
     header: "",
     // when on: "Sepolia · no wallet needed"
   },
-  /**
-   * M3: pins written as ENS records through a delegated role; owner can revoke it.
-   * OFF until a9 sends "MERGED: ENS pins". When on, restore (with the key renamed to soter.pins):
-   *   pinRecord: "Kept in one text record, soter.pins, in your ENS name. The agent's role can write that key and nothing else."
-   *   revokeTitle: "Owner controls"
-   *   revokeBody: "The agent writes pins with a role you delegated. Revoke it and the agent can't pay anyone new."
-   *   revokeButton: "Revoke the agent's role"
-   *   revokedBody: "Role revoked. The agent can't pin, so it can't pay anyone new. Names it already pinned still work."
-   *   revokedTry: "Test it: ask the agent to pay someone new"
-   */
+  /** M3: pins written as ENS records (key soter.pins) through a delegated role; owner can revoke it. ON since #35. */
   M3: {
-    pinRecord: "",
-    revokeTitle: "",
-    revokeBody: "",
-    revokeButton: "",
-    revokedBody: "",
-    revokedTry: "",
+    pinRecord: "Kept in one text record, soter.pins, in your ENS name. The agent's role can write that key and nothing else.",
+    revokeTitle: "Owner controls",
+    revokeBody: "The agent writes pins with a role you delegated. Revoke it and the agent can't pay anyone new.",
+    revokeButton: "Revoke the agent's role",
+    revokedBody: "Role revoked. The agent can't pin, so it can't pay anyone new. Names it already pinned still work.",
+    revokedTry: "Test it: ask the agent to pay someone new",
   },
   /** M4: the agent pays from a Bloxchain governed account; allowed and rejected are both on-chain. */
   M4: {
