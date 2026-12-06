@@ -64,10 +64,13 @@ function Pending({ demo }: { demo: Demo }) {
   if (!b || b.action === "session") return null;
   let label: string;
   if (b.pendingTx) label = "";
-  else if (b.action === "take") label = s < 3 ? "Taking the name for a fresh wallet" : "Re-registering on Sepolia, waiting for a block";
-  else if (b.action === "revoke") label = "Revoking the agent's role on Sepolia";
-  else if (b.action === "override") label = "Paying the new owner with your approval";
-  else label = s < 2 ? "Asking the agent" : s < 5 ? "The agent is checking the name" : "Sending to Sepolia, waiting for a block";
+  else if (b.action === "take") label = s < 3 ? "Taking the name for a fresh wallet" : "Re-registering the name, waiting for a block";
+  else if (b.action === "revoke") label = "Revoking the agent's role, waiting for a block";
+  else if (b.action === "override") label = s < 12 ? "Writing the new pin to ENS" : "Paying the new owner";
+  else if (b.action === "pay" && demo.messages.every((m) => m.role !== "agent"))
+    // First pay = pin write + owner approval + payment: three blocks, 30 to 45 s on Sepolia.
+    label = s < 3 ? "Asking the agent" : s < 15 ? "Writing the pin to ENS" : s < 28 ? "Owner approves Alice" : "Paying Alice";
+  else label = s < 3 ? "Asking the agent" : s < 6 ? "The agent is checking the name" : "Sending the payment to the governed account";
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface/60 px-4 py-3 text-[15px] text-ink">
       <Dots className="text-warn" />
