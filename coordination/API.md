@@ -41,7 +41,9 @@ interface PayResult {
   };
   reRegistrationTx?: Hex;
 }
-interface AgentResult { reply: string; toolCalls: { tool: 'pay'; input: { name: string; amount: string }; result: PayResult }[]; }
+interface AgentResult { reply: string; toolCalls: { tool: 'pay'; input: { name: string; amount: string }; result: PayResult }[];
+  mode?: 'llm' | 'fallback';      // live only: Claude chose the call, or the rule-based parser drove the same pay tool (no key / API error / timeout)
+}
 interface MainnetVerdict { name: string; changedHands: boolean; previousOwner?: Hex; newOwner?: Hex; reRegisteredTx?: Hex; reRegisteredAt?: number; premiumEth?: string; }
 interface MutePanel extends MainnetVerdict { inflows: { txHash: Hex; amountUsd: number; token: 'USDC'; at: number }[]; }
 ```
@@ -58,9 +60,31 @@ Errors: `{ error: string }` with a 4xx/5xx status. The UI must show a friendly r
 
 ## Implementation notes
 - Routes live in `apps/web/src/app/api/*/route.ts`; each validates input (400 `{ error }`) and calls one method on `DemoBackend` (`apps/web/src/lib/api/backend.ts`). The live backend implements that interface; no route changes needed.
-- Status codes: 400 bad body/query, 404 unknown demo name, 405 unsupported method (`{ error }` plus an `Allow` header), 409 override when the name has not changed hands since its pin, 500 unexpected, 501 live backend not wired yet (`DEMO_MOCK=0` before it lands). A guard refusal is **not** an error: it is a 200 `PayResult` with `verdict: 'refused'`.
+- Status codes: 400 bad body/query, 404 unknown demo name, 405 unsupported method (`{ error }` plus an `Allow` header), 409 override when the name has not changed hands since its pin, 500 unexpected, 501 live stats (not built yet). Live backend only: 403 override signature is not the agent owner's, 502 Sepolia/RPC trouble or a governed payment that failed for a reason other than the payee check, 503 `{ error: "Live demo not configured" }`. A guard refusal is **not** an error: it is a 200 `PayResult` with `verdict: 'refused'`.
 - **Mock state is per server instance.** The mock keeps demo names in memory in one server process (shared across routes and dev hot reloads). It is **not** shared across serverless instances and is lost on restart, so a request that lands on another instance gets 404 for the name. The live backend derives state from the chain (ENSv2 owner and version, pin records), so it has no such limit.
 - Mock override accepts any non-empty `0x` hex string as `signature` (or `'demo-owner'`); it does not verify the signature. The live backend verifies it against the owner.
 - **Mainnet routes are live.** `/api/check` and `/api/mute` read mainnet through `@changed-hands/mainnet` (adapter: `apps/web/src/lib/api/mainnet.ts`, unix seconds converted to epoch ms) **regardless of `DEMO_MOCK`**, since mainnet reads need no wallet. Successful responses send `Cache-Control: public, s-maxage=300, stale-while-revalidate=600` so the CDN absorbs traffic, carry no `x-demo-mock` header, and errors are `no-store`. Upstream failures return 503 `{ error: "Mainnet data source is busy, try again" }`.
 - **`MAINNET_MOCK=1`** is the escape hatch: those two routes then serve the mock (with `x-demo-mock: 1`, uncached) instead of mainnet.
 - Mock details (`apps/web/src/lib/api/mock.ts`): 300–900 ms artificial latency, random 32-byte tx hashes, versions start at 0. Override pays the amount of the last pay attempt (5 if none). mute.eth, `/api/check` and `/api/stats` values are placeholders marked MOCK.
+
+## Live backend (`DEMO_MOCK=0`)
+Code: `apps/web/src/lib/api/live/` (`backend.ts` route semantics, `wiring.ts` Sepolia wiring, `map.ts` guard result → API types). Setup and env: `coordination/RUNBOOK.md`.
+
+| Route | Packages |
+|---|---|
+| `session` | ens `demoRegistry.registerLabel` + `setAddr` (deployer as relayer); re-grants the agent's pin role (owner) if it was revoked |
+| `state` | ens `NameReader.read` + `EnsPinStore.get` |
+| `pay` | core `Guard.safePay` → ens reader + `EnsPinStore` (agent key) + governance `createGovernedPayer` (owner `allow`, agent `pay`) |
+| `take` | ens `demoRegistry.unregister`, then `registerLabel` + `setAddr` to a fresh burner |
+| `agent` | agent `createPaymentAgent({ guard })` → the same Guard |
+| `override` | core `overrideMessage` signed by the owner key (`'demo-owner'`) or the given hex signature → `Guard.safePay({ overrideBy })` |
+| `revoke` | ens `revokePinRole` (owner) |
+| `check`, `mute` | unchanged: live mainnet adapter |
+
+- **Names:** each session mints `alice-<4 base36>.<parent>` owned by, and resolving to, a fresh random "Alice" address nobody holds a key for. Only direct children of the demo parent are accepted: other names are 404 on the routes, and the agent's pay tool refuses them (400), so the owner's automatic payee approval never covers a name the demo did not mint. Live `/api/pay` caps one payment at 100 test USDC (400 above).
+- **Reasons:** a changed-hands refusal reads "`<name>` changed hands `<ago>`. It isn't Alice's any more." (`<ago>` from the registration time on chain: expiry − 1 h TTL). Other refusals use the guard's reason verbatim.
+- **governance** is absent when the guard skipped the on-chain attempt (pin write failed, payee already allowlisted, no address). `approvalTx` is the owner's `PayeeGate.setPinned` tx when this call allowlisted the payee (first pay, override). `reason` is the governed account's verdict: `COMPLETED` or `NotPinned`.
+- **Revoke is global for the demo agent:** pins for every visitor live in one `changedhands.pins` record, so one visitor's revoke affects all; the next `POST /api/session` re-grants the role so each visitor starts clean.
+- **Per-instance memory** (lost on restart, never a source of truth): the last pay amount per name (what override pays, default 5), the latest take tx and pin record tx (shown as links), and in-flight txs (`pendingTx`). Owner, version, expiry and pins always come from the chain, so a request on another instance still works.
+- **One Guard per server instance:** its lock serialises this instance's payments, so concurrent visitors' pays queue behind each other.
+- **Latency** (Sepolia ~12 s blocks, receipts polled every 1 s, each route `maxDuration = 60`): state ~1 s (reads only); session ~1 block (register + addr record sent back to back; + role re-grant in the same block when needed); take ~2 blocks (unregister, then register + addr together); later pay or refused pay ~1 block (governed payment or on-chain rejection); first pay and override ~3 blocks (pin record → owner approval → payment, sequential by guard design, ~40 s); revoke ~1 block; agent = its pay + up to 20 s of model time. The demo client allows 58 s for POSTs and polls `/api/state` for `pendingTx` meanwhile.
