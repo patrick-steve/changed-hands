@@ -7,7 +7,7 @@
 import { encodeFunctionData, keccak256, stringToBytes, type PublicClient } from 'viem';
 import { permissionedResolverAbi } from './abis';
 import type { Hex } from '@changed-hands/core';
-import { PINS_KEY } from './pin-json';
+import { PINS_KEY } from './pin-map';
 import { RESOLVER_ROLES } from './roles';
 import { dnsEncode, write, type WriteDeps } from './tx';
 

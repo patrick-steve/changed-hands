@@ -23,7 +23,7 @@ import {
 import type { EnsV2Addresses } from './addresses';
 import type { Hex } from '@changed-hands/core';
 import { deployPermissionedResolver, deployUserRegistry, saltFor } from './demo-registry';
-import { PINS_KEY } from './pin-json';
+import { PINS_KEY } from './pin-map';
 import { grantPinRole, hasPinRole } from './pin-role';
 import { REGISTRY_ROLES, RESOLVER_ROLES } from './roles';
 import { RegistryStatus, labelId } from './state';

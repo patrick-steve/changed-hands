@@ -8,7 +8,7 @@ import { permissionedResolverAbi } from '../../src/abis';
 import { SEPOLIA } from '../../src/addresses';
 import type { Pin } from '@changed-hands/core';
 import { deployPermissionedResolver, saltFor } from '../../src/demo-registry';
-import { PINS_KEY } from '../../src/pin-json';
+import { PINS_KEY } from '../../src/pin-map';
 import { grantPinRole, hasPinRole, revokePinRole } from '../../src/pin-role';
 import { EnsPinStore, PinWriteRevokedError } from '../../src/pin-store';
 import { dnsEncode, write, type EnsWalletClient } from '../../src/tx';

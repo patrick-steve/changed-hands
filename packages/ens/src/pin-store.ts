@@ -18,7 +18,7 @@ import {
 import { namehash } from 'viem/ens';
 import { permissionedResolverAbi, textResolverAbi } from './abis';
 import type { Hex, Pin, PinStore } from '@changed-hands/core';
-import { PINS_KEY, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin, type PinMap } from './pin-json';
+import { PINS_KEY, decodePinMap, encodePinMap, pinFromMap, pinKey, withPin, type PinMap } from './pin-map';
 import { isRevert } from './reader';
 import { dnsEncode, write, type EnsWalletClient } from './tx';
 

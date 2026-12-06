@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Pin } from '@changed-hands/core';
-import {
-  decodePinMap,
-  encodePinMap,
-  parsePin,
-  pinFromMap,
-  pinKey,
-  serializePin,
-  withPin,
-} from '../src/pin-json';
+import { parsePin, serializePin, type Pin } from '@changed-hands/core';
+import { decodePinMap, encodePinMap, pinFromMap, pinKey, withPin } from '../src/pin-map';
 
 const pin: Pin = {
   name: 'alice-7k2q.changedhands-demo.eth',
@@ -18,7 +10,7 @@ const pin: Pin = {
   pinnedAt: 1_765_000_000,
 };
 
-describe('pin JSON (matches core serializePin/parsePin)', () => {
+describe("entries are core's PinJson", () => {
   it('stores version as a decimal string and round-trips', () => {
     const json = serializePin({ ...pin, version: 2n ** 40n });
     expect(json.version).toBe('1099511627776');
