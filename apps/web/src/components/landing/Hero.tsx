@@ -1,4 +1,5 @@
 import { RefusalCard } from "@/components/demo/RefusalCard";
+import { CLAIMS } from "./claims";
 import { Arrow, CTA, DEMO_HREF } from "./Nav";
 
 // Sample props: the same card the demo shows, with stand-in parties (no tx links, so no fake hashes).
@@ -33,7 +34,17 @@ export function Hero() {
                 See how it works
               </a>
             </div>
-            <p className="lp-hero-note">Real Sepolia transactions · No wallet needed · About 60 seconds</p>
+            <p className="lp-hero-note">
+              {CLAIMS.SEPOLIA.live ? "Real Sepolia transactions · " : ""}No wallet needed · About 60 seconds
+              {CLAIMS.VIDEO.url && (
+                <>
+                  {" · "}
+                  <a className="link" href="#video">
+                    Watch the 3-minute demo
+                  </a>
+                </>
+              )}
+            </p>
           </div>
 
           <div
