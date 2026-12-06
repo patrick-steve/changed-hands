@@ -24,5 +24,5 @@ export {
   saltFor,
 } from './demo-registry';
 export type { DemoRegistry, DemoRegistryConfig, ProxyDeployment, RegisterResult } from './demo-registry';
-export { setupDemoParent } from './setup';
+export { SETUP_MIN_BALANCE_WEI, setupDemoParent } from './setup';
 export type { DemoDeployment, SetupOptions } from './setup';

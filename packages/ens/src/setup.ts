@@ -61,6 +61,13 @@ export interface SetupOptions {
 
 const REFERRER = `0x${'0'.repeat(64)}` as Hex;
 
+/**
+ * The deployer balance a fresh setup run needs: ~10 txs, ~3.5M gas in total
+ * (spike A5) at a few gwei, with headroom. The one funding threshold: the
+ * setup script checks against it and prints it.
+ */
+export const SETUP_MIN_BALANCE_WEI = 10n ** 16n; // 0.01 ETH
+
 export async function setupDemoParent(deps: WriteDeps, opts: SetupOptions): Promise<DemoDeployment> {
   const log = opts.log ?? (() => {});
   const done = (step: string, tx?: Hex) => log(`[done] ${step}${tx ? `  tx ${tx}` : ''}`);

@@ -21,13 +21,12 @@ import {
   http,
   isAddress,
   keccak256,
-  parseEther,
   type Hex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { SEPOLIA } from '../src/addresses';
-import { setupDemoParent, type DemoDeployment } from '../src/setup';
+import { SETUP_MIN_BALANCE_WEI, setupDemoParent, type DemoDeployment } from '../src/setup';
 
 async function main(): Promise<number> {
   const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -62,12 +61,14 @@ async function main(): Promise<number> {
   const publicClient = createPublicClient({ chain: sepolia, transport });
   const walletClient = createWalletClient({ chain: sepolia, transport, account });
 
-  // A fresh run sends ~10 txs, ~3.5M gas in total (spike A5): about 0.01 ETH at a few gwei.
-  const MIN_BALANCE = parseEther('0.003');
+  // A fresh run sends ~10 txs, ~3.5M gas in total (spike A5): 0.01 ETH covers that at a few gwei.
+  const MIN_BALANCE = SETUP_MIN_BALANCE_WEI;
   const balance = await publicClient.getBalance({ address: account.address });
   console.log(`Sepolia ETH balance of ${account.address}: ${formatEther(balance)}`);
   if (balance < MIN_BALANCE && !previous?.txs?.register) {
-    console.error(`Fund the deployer with Sepolia ETH first (have ${formatEther(balance)}, want at least 0.01).`);
+    console.error(
+      `Fund the deployer with Sepolia ETH first (have ${formatEther(balance)}, want at least ${formatEther(MIN_BALANCE)}).`,
+    );
     return 1;
   }
 
