@@ -223,3 +223,28 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 .lp-chat--large { min-height: 420px; justify-content: center; }
 /* no-talk alone: heading and chat meet on the middle line */
 #governed .lp-split:has(.lp-chat--large) { align-items: center; }
+
+/* ---------------------------------------------------------------- check any name (section 2) */
+.lp-check { margin-top: 16px; border: 1px solid var(--ch-line); border-radius: var(--ch-r-lg); background: var(--ch-paper); padding: 16px; display: grid; gap: 12px; }
+.lp-check__label { display: block; font-size: 15px; font-weight: 500; margin-bottom: 8px; }
+.lp-check__row { display: flex; gap: 8px; }
+.lp-check__input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; font-size: 15px; color: var(--ch-ink); background: var(--ch-paper); border: 1px solid var(--ch-line-strong); border-radius: var(--ch-r-md); }
+.lp-check__input::placeholder { color: var(--ch-muted); }
+.lp-check__input:focus-visible { outline: 2px solid var(--ch-accent); outline-offset: 1px; }
+.lp-check__examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; }
+.lp-chip { font-size: 13px; padding: 4px 10px; border: 1px solid var(--ch-line-strong); border-radius: var(--ch-r-sm); background: var(--ch-surface); color: var(--ch-ink); cursor: pointer; transition: background-color 160ms var(--ease-out-quart, ease-out); }
+.lp-chip:hover { background: var(--ch-paper); }
+.lp-chip:disabled { opacity: .6; cursor: default; }
+.lp-check__result:empty { display: none; }
+.lp-check__result { font-size: 15px; line-height: 22px; }
+.lp-check__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 6px; }
+.lp-check__line { margin: 0; color: var(--ch-ink); }
+.lp-check__error { margin: 0; color: var(--ch-refuse); }
+.lp-verdict { font-family: var(--font-mono); font-size: 13px; font-weight: 500; line-height: 1; padding: 5px 6px; border: 1px solid; border-radius: var(--ch-r-sm); }
+.lp-verdict--changed { color: var(--ch-refuse); background: var(--ch-refuse-tint); border-color: var(--ch-refuse); }
+.lp-verdict--same { color: var(--ch-allow); background: var(--ch-allow-tint); border-color: var(--ch-allow); }
+.lp-proof__text .lp-check { margin-top: 24px; }
+/* room for a verdict line inside the screen at 1440x900 */
+.lp-proof__text:has(.lp-check) .lp-footnote { margin-bottom: 0; }
+.lp-proof__text .lp-check { margin-top: 16px; padding: 14px; gap: 10px; }
+.lp-proof__text .lp-check__examples { margin-top: 8px; }
