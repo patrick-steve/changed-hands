@@ -15,7 +15,7 @@ export function Proof({ mock }: { mock: boolean }) {
         <div className="section-head">
           <h2 id="proof-h">On 5 December 2026, mute.eth changed hands.</h2>
           <p>
-            Its previous owner&apos;s wallet was still being paid in USDC after the name expired. Today the name
+            Its previous owner&apos;s wallet was still being paid in USDC after the name expired. Now the name
             resolves to whoever re-registered it.
           </p>
         </div>

@@ -42,14 +42,14 @@ export function Hero() {
             aria-label="An AI agent is asked to pay alice-7k2q.demo.eth the same as last time. It reads the name's ENSv2 version, sees it went from 0 to 1, and refuses the payment."
           >
             <div className="ly-piece lp-win" inert>
-              <div className="lp-win__body lp-hero-chat" data-ly-steps="900">
+              <div className="lp-win__body lp-hero-chat">
                 <div className="lp-hero-chat__ask">
                   <p className="lp-msg lp-msg--me">Pay alice-7k2q.demo.eth 5 USDC, the same as last time.</p>
-                  <p className="lp-tool" data-step>
+                  <p className="lp-tool">
                     <span className="muted">check</span> ENSv2 version <s>0</s> → <b>1</b>
                   </p>
                 </div>
-                <div className="lp-hero-chat__card" data-step>
+                <div className="lp-hero-chat__card">
                   <RefusalCard {...SAMPLE} />
                 </div>
               </div>

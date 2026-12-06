@@ -2,13 +2,14 @@
 // (product-docs/08-build-plan.md). The Salesman session (-77) trims this at 21:00: set a key's
 // `live` to false and every section that reads it falls back or drops the line.
 // Nothing on-chain is hard-coded here: tx hashes stay undefined until -a9 supplies real ones.
+// Rule (-a9): `live: true` only once -a9 confirms the feature is merged.
 
 import type { Hex } from "@/components/demo/types";
 
 export const CLAIMS = {
   /** M3: pins written as ENS records through Enhanced Access Control, revocable. */
   M3: {
-    live: true,
+    live: false,
     /** Pass 2 §5: one text record, written through a delegated role scoped to that key. */
     pinsRecord: "changedhands.pins",
     delegationBefore: "Your agent keeps its pins in one text record, ",
@@ -18,7 +19,7 @@ export const CLAIMS = {
 
   /** M4: the agent pays from a Bloxchain governed account; allowed vs rejected on-chain. */
   M4: {
-    live: true,
+    live: false,
     refusePrimitive: "Bloxchain governed account",
     body: "Your agent pays from a Bloxchain governed account that can pay through one rule only: the payee must be pinned. You approve a new payee once. After that, your agent pays them on its own. If the name changes hands, the contract rejects the payment on-chain, and only you can approve the new owner.",
     receipts: {
@@ -29,7 +30,7 @@ export const CLAIMS = {
 
   /** N2: verdict names. Sepolia parent by default (-77, pass 1.2); mainnet string kept, not rendered. */
   N2: {
-    live: true,
+    live: false,
     target: "sepolia" as "sepolia" | "mainnet",
     publish: {
       sepolia: "Every mainnet re-registration becomes a public ENS record you can look up.",
@@ -37,11 +38,24 @@ export const CLAIMS = {
     },
     /** Shown under Publish only once -a9 confirms the parent name. */
     exampleName: undefined as string | undefined,
-    fallback: "Our watcher reads every re-registration on mainnet.",
+    /** What is real without N2 (Pass 2.2): the live mainnet history check (GET /api/check). */
+    fallbackTitle: "Look up any name",
+    fallback:
+      "Type any .eth name and Changed Hands reads its history from mainnet: did it change hands, from whom, and in which transaction.",
+    fallbackPrimitive: "mainnet registration history",
   },
 } as const;
 
 export function publishLine(): string {
   const n2 = CLAIMS.N2;
   return n2.live ? n2.publish[n2.target] : n2.fallback;
+}
+
+/** Step 4's title and the section heading follow N2: no "Publish" until verdict names exist. */
+export function publishTitle(): string {
+  return CLAIMS.N2.live ? "Publish every case" : CLAIMS.N2.fallbackTitle;
+}
+
+export function stepsHeading(): string {
+  return CLAIMS.N2.live ? "Pin. Check. Refuse. Publish." : "Pin. Check. Refuse.";
 }

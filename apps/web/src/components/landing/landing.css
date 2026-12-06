@@ -209,3 +209,17 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
 .lp-table th, .lp-table td { padding: 12px; }
 /* receipt rows without a real Sepolia hash are marked as examples (STEERING: mock data must look mock) */
 .lp-example { font-size: 13px; font-weight: 500; color: var(--ch-warn); background: var(--ch-warn-tint); border: 1px solid var(--ch-warn); border-radius: var(--ch-r-sm); padding: 1px 6px; }
+
+/* ---------------------------------------------------------------- polish pass */
+/* hero: the "Owner now · You" row stands clear of the frame's fade at 1440x900 */
+.lp-hero-chat__card .ch-refusal header { padding-block: 12px; }
+@media (min-width: 640px) {
+  .lp-hero-chat__card .ch-refusal dl > div { display: grid; grid-template-columns: 8.5rem 1fr; align-items: baseline; gap: 16px; padding-block: 10px; }
+}
+@media (min-width: 1024px) {
+  .hero--centred .hero__window { -webkit-mask-image: linear-gradient(to bottom, #000 92%, transparent); mask-image: linear-gradient(to bottom, #000 92%, transparent); }
+}
+/* the chat alone fills its half when the ledger is not shown */
+.lp-chat--large { min-height: 420px; justify-content: center; }
+/* no-talk alone: heading and chat meet on the middle line */
+#governed .lp-split:has(.lp-chat--large) { align-items: center; }
