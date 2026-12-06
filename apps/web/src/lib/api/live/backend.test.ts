@@ -8,6 +8,8 @@ import { DemoError } from '../errors';
 import { PartialTakeError } from '@changed-hands/ens';
 
 import { createLiveBackend, fileUnderPaidName, isApiError, scopeReader, type LiveDeps } from './backend';
+import type { RedisClient } from '../kv';
+import { createLiveMemo } from './memo';
 import { PendingTxs } from './sender';
 
 const PARENT = 'soter-demo.eth';
@@ -171,6 +173,43 @@ describe('live backend over core fakes', () => {
     expect(override.governance?.approvalTx).toBeDefined();
     expect(override.pin).toMatchObject({ owner: take.newOwner, version: 1 });
     expect(override.reason).toBe(`Owner approved paying the new owner of ${name}. Re-pinned at ENSv2 version 1.`);
+  });
+
+  it('across serverless instances: the override amount and the take / pin-record links come from the shared memo', async () => {
+    const data = new Map<string, string>();
+    const redis: RedisClient = {
+      async command([cmd, key, value]) {
+        if (cmd === 'SET') data.set(key!, value!);
+        return cmd === 'GET' ? (data.get(key!) ?? null) : 'OK';
+      },
+    };
+    const a = createLiveBackend({ ...h.deps, memo: createLiveMemo(redis) });
+    const b = createLiveBackend({ ...h.deps, memo: createLiveMemo(redis) });
+
+    const { name } = await a.createSession();
+    const first = await a.pay({ name, amount: '7' });
+    const take = await a.take({ name });
+    expect(data.get(`soter:live:takeTx:${name}`)).toBe(take.txHash);
+
+    expect((await b.getState(name)).pin?.recordTx).toBe(first.pin.recordTx);
+    const override = await b.override({ name, signature: 'demo-owner' });
+    expect(override.payment).toMatchObject({ to: take.newOwner, amount: '7' });
+    // A refusal on instance B links instance A's re-registration.
+    h.advance(1);
+    await a.take({ name });
+    const refused = await b.pay({ name, amount: '3' });
+    expect(refused.reRegistrationTx).toBe(data.get(`soter:live:takeTx:${name}`));
+  });
+
+  it('the memo is best-effort: a Redis failure falls back to this instance', async () => {
+    const memo = createLiveMemo({
+      command: async () => {
+        throw new DemoError(503, 'Demo storage is busy, try again');
+      },
+    });
+    await memo.set('alice-0001.soter-demo.eth', 'lastAmount', '9');
+    expect(await memo.get('alice-0001.soter-demo.eth', 'lastAmount')).toBe('9');
+    expect(await memo.get('alice-0001.soter-demo.eth', 'takeTx')).toBeUndefined();
   });
 
   it('override is 409 unless the name changed hands since its pin', async () => {

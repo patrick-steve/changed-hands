@@ -6,11 +6,26 @@
  * only the route semantics (API.md) and is unit-tested with core's fakes.
  * `wiring.ts` builds the real deps; `index.ts` caches one instance.
  *
- * Per-instance memory (lost on restart, not shared across serverless
- * instances, never a source of truth): the last pay amount per name (what
- * override pays), the latest take tx and pin record tx per name (shown as
- * links), and in-flight txs (`pendingTx`). Owner, version, expiry and pins
- * always come from the chain.
+ * Owner, version, expiry and pins always come from the chain, so any
+ * serverless instance can answer any route. Off-chain notes:
+ *
+ * Shared (`deps.memo`: Redis when configured, best-effort, see memo.ts):
+ * the last pay amount per name (what override pays), the latest take tx and
+ * pin record tx per name (shown as links). Without Redis they are
+ * per-instance, and a miss only costs a link or the default amount.
+ *
+ * Per instance on purpose (lost on restart, not shared across serverless
+ * instances, never a source of truth):
+ * - in-flight txs (`pendingTx`, sender.ts): a progress hint; another
+ *   instance's /api/state simply shows none until the route returns.
+ * - the in-flight override set: fast 409 for a double click on this
+ *   instance; across instances the guard decides (see overrideOnce).
+ * - the shared pin-role re-grant promise: dedupes concurrent sessions here.
+ * - the Guard's lock, the per-key send queues and viem's nonce manager
+ *   (wiring.ts, sender.ts): they serialise this instance's payments and
+ *   nonces only. Two instances sending with one key at once can collide on
+ *   a nonce (the loser fails with a 502 and can be retried).
+ * - rate limits (../ratelimit.ts): soft, per instance.
  */
 import { GuardInvariantError, NothingToOverrideError, OverrideRejectedError, overrideMessage, tryNormalizeName } from '@changed-hands/core';
 import type { Guard, NameReader, NameSnapshot, PinStore, SafePayResult } from '@changed-hands/core';
@@ -22,6 +37,7 @@ import type { DemoBackend } from '../backend';
 import { DemoError } from '../errors';
 import type { AgentResult, Hex, NameState, PayResult, SessionResult, TakeResult } from '../types';
 import { toApiPin, toNameState, toPayResult } from './map';
+import { createLiveMemo, type LiveMemo } from './memo';
 import type { PendingTxs } from './sender';
 
 /** Largest single payment the demo will make (matches the agent's cap). */
@@ -57,6 +73,8 @@ export interface LiveDeps {
     revoke(): Promise<{ txHash: Hex }>;
   };
   pending: PendingTxs;
+  /** Last amount, take tx and pin record tx per name; defaults to this instance's memory. */
+  memo?: LiveMemo;
   randomAddress(): Hex;
   randomLabel(): string;
   /** Unix seconds. */
@@ -102,9 +120,7 @@ export function fileUnderPaidName(guard: Guard, pending: PendingTxs): Guard {
 
 export function createLiveBackend(deps: LiveDeps): DemoBackend {
   const { guard, reader, store, pending, parent } = deps;
-  const lastAmount = new Map<string, string>();
-  const takeTx = new Map<string, Hex>();
-  const recordTx = new Map<string, Hex>();
+  const memo = deps.memo ?? createLiveMemo(null);
   /** Names with an override running: a second one (double click, retry after a timeout) is a 409. */
   const overriding = new Set<string>();
   /** One in-flight pin-role re-grant shared by concurrent sessions. */
@@ -136,20 +152,25 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
   }
 
   async function readState(name: string): Promise<{ snapshot: NameSnapshot; state: NameState }> {
-    const [snapshot, pin] = await Promise.all([reader.read(name), store.get(name)]);
-    const tx = recordTx.get(name);
-    const state = toNameState(snapshot, pin ? toApiPin(pin, tx ? { recordTx: tx } : {}) : null, pending.get(name));
+    const [snapshot, pin, tx] = await Promise.all([reader.read(name), store.get(name), memo.get(name, 'recordTx')]);
+    const state = toNameState(snapshot, pin ? toApiPin(pin, tx ? { recordTx: tx as Hex } : {}) : null, pending.get(name));
     return { snapshot, state };
   }
 
-  function mapPay(r: SafePayResult): PayResult {
+  /** Never throws on the memo (best-effort): money may already have moved. */
+  async function mapPay(r: SafePayResult): Promise<PayResult> {
     const name = r.current.name;
-    if (r.pinWrite?.txHash) recordTx.set(name, r.pinWrite.txHash);
+    const written = r.pinWrite?.txHash;
+    if (written) await memo.set(name, 'recordTx', written);
+    const [take, record] = await Promise.all([
+      memo.get(name, 'takeTx'),
+      written ? written : memo.get(name, 'recordTx'),
+    ]);
     return toPayResult(r, {
       nowSec: deps.clock(),
       changedAtSec: registeredAt(r.current),
-      takeTx: takeTx.get(name),
-      recordTx: recordTx.get(name),
+      takeTx: take as Hex | undefined,
+      recordTx: record as Hex | undefined,
       pendingTx: pending.get(name),
     });
   }
@@ -205,9 +226,9 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
     async pay({ name, amount }) {
       labelOf(name);
       checkAmount(amount);
-      lastAmount.set(name, amount);
+      await memo.set(name, 'lastAmount', amount);
       try {
-        return mapPay(await pending.track(name, 'pay', () => guard.safePay(name, amount)));
+        return await mapPay(await pending.track(name, 'pay', () => guard.safePay(name, amount)));
       } catch (e) {
         payError(e);
       }
@@ -228,7 +249,7 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
           if (e instanceof PartialTakeError) {
             // The registry moved but the addr record did not: say so, never report success.
             const reg = e.txHashes.at(-1);
-            if (reg) takeTx.set(name, reg);
+            if (reg) await memo.set(name, 'takeTx', reg);
             console.error('[live] partial take', name, e.txHashes.join(','));
             throw new DemoError(
               502,
@@ -238,7 +259,7 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
           }
           throw e;
         }
-        takeTx.set(name, txHash);
+        await memo.set(name, 'takeTx', txHash);
         const after = await reader.read(name);
         return {
           txHash,
@@ -258,14 +279,16 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
       } catch (e) {
         payError(e);
       }
-      for (const call of run.toolCalls) lastAmount.set(call.input.name, call.input.amount);
+      for (const call of run.toolCalls) await memo.set(call.input.name, 'lastAmount', call.input.amount);
       return {
         reply: run.reply,
-        toolCalls: run.toolCalls.map((call) => ({
-          tool: 'pay' as const,
-          input: { name: call.input.name, amount: call.input.amount },
-          result: mapPay(call.result),
-        })),
+        toolCalls: await Promise.all(
+          run.toolCalls.map(async (call) => ({
+            tool: 'pay' as const,
+            input: { name: call.input.name, amount: call.input.amount },
+            result: await mapPay(call.result),
+          })),
+        ),
         mode: run.mode,
       };
     },
@@ -316,12 +339,12 @@ export function createLiveBackend(deps: LiveDeps): DemoBackend {
       signature === 'demo-owner'
         ? await deps.signAsOwner(overrideMessage(name, snapshot.owner, snapshot.version, deps.chainId))
         : signature;
-    const amount = lastAmount.get(name) ?? DEFAULT_OVERRIDE_AMOUNT;
+    const amount = (await memo.get(name, 'lastAmount')) ?? DEFAULT_OVERRIDE_AMOUNT;
     try {
       const r = await pending.track(name, 'pay', () =>
         guard.safePay(name, amount, { overrideBy: { signature: sig, signer: deps.owner } }),
       );
-      return mapPay(r);
+      return await mapPay(r);
     } catch (e) {
       payError(e);
     }

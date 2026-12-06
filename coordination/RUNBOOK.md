@@ -13,6 +13,7 @@ The demo serves the in-memory mock until `DEMO_MOCK=0`. Then every demo route ru
 | `ANTHROPIC_API_KEY` | no | Without it the agent runs its rule-based fallback (`mode: "fallback"`); the guard decides either way |
 | `AGENT_MODEL` | no | Default `claude-sonnet-5-5` |
 | `DEMO_MOCK` | yes, `0` | Switches the demo routes to live |
+| `KV_REST_API_URL` + `KV_REST_API_TOKEN` | on Vercel | Upstash Redis REST (Vercel's Upstash integration sets these). Shares mock sessions across serverless functions (required for the mock on Vercel) and the live override amount / take and pin-record links. `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` work too |
 
 **2. On-chain setup** (both idempotent; rerun to resume or to re-mint MockUSDC after a `nuke()`):
 ```sh

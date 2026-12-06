@@ -30,10 +30,12 @@ import { createGovernedPayer } from '@changed-hands/governance';
 import { createPublicClient, createWalletClient, http, type PublicClient } from 'viem';
 import { sepolia } from 'viem/chains';
 
+import { getSharedRedis } from '../kv';
 import { checkMainnet, muteMainnet } from '../mainnet';
 import type { Hex } from '../types';
 import { fileUnderPaidName, isApiError, scopeReader, type LiveDeps } from './backend';
 import type { LiveConfig } from './config';
+import { createLiveMemo } from './memo';
 import { PendingTxs, managedAccount, serializeWallet, type SerialWallet } from './sender';
 
 /** Sepolia blocks are ~12 s; poll receipts every second so routes return soon after inclusion. */
@@ -145,6 +147,8 @@ export function createSepoliaDeps(cfg: LiveConfig): LiveDeps {
       revoke: () => revokePinRole(ownerDeps, role),
     },
     pending,
+    // Override amount and take/pin-record tx links, shared across serverless instances via Redis when configured.
+    memo: createLiveMemo(getSharedRedis()),
     randomAddress,
     randomLabel,
     clock: () => Math.floor(Date.now() / 1000),
