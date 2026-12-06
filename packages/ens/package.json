@@ -1,0 +1,27 @@
+{
+  "name": "@changed-hands/ens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ENSv2 reads and writes for Changed Hands: NameReader (registry owner + EAC version), demo registry ops, pins as text records.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:fork": "vitest run --config vitest.fork.config.ts"
+  },
+  "dependencies": {
+    "@changed-hands/core": "workspace:*",
+    "viem": "2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "hardhat": "3.24.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
