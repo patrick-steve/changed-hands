@@ -3,6 +3,7 @@ export { MAINNET, SEPOLIA, UNIVERSAL_RESOLVER, addressesFor } from './addresses'
 export type { EnsV2Addresses } from './addresses';
 export {
   RegistryStatus,
+  foldVersions,
   UnsupportedNameError,
   labelId,
   snapshotFromState,

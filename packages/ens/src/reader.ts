@@ -13,15 +13,17 @@ import { namehash, packetToBytes } from 'viem/ens';
 import { addrResolverAbi, registryReadAbi, universalResolverAbi } from './abis';
 import { addressesFor, type EnsV2Addresses } from './addresses';
 import type { Hex, NameReader, NameSnapshot } from '@changed-hands/core';
-import { labelId, snapshotFromState, splitEthName, type RegistryState } from './state';
+import { RegistryStatus, labelId, snapshotFromState, splitEthName, type RegistryState } from './state';
 
 /** The viem surface the reader needs; any PublicClient satisfies it. */
 export type EnsReadClient = Pick<PublicClient, 'readContract' | 'chain'>;
 
 /**
  * Optional shortcut: return the registry that holds the CHILDREN of `parent`
- * (e.g. the demo UserRegistry for `changedhands-demo.eth`) to skip the on-chain
- * walk, or undefined/null to discover it via `getSubregistry`.
+ * (e.g. the demo UserRegistry for `changedhands-demo.eth`) to skip that
+ * `getSubregistry` lookup, or undefined/null to discover it on-chain. Every
+ * ancestor's state is still read, so a stale shortcut cannot hide a parent that
+ * lapsed or was re-registered.
  */
 export type RegistryFor = (parent: string) => Hex | null | undefined | Promise<Hex | null | undefined>;
 
@@ -39,6 +41,8 @@ export interface LabelLocation {
   registry: Hex | null;
   label: string;
   labels: string[];
+  /** States of the parent labels read on the way down, nearest first (empty for a 2LD). */
+  ancestors: RegistryState[];
 }
 
 /** True when a viem error is an on-chain revert (as opposed to a transport failure). */
@@ -59,28 +63,45 @@ export function createNameReader(opts: NameReaderOptions): NameReader & {
     return addressesFor(id);
   };
 
-  /** Registry holding the children of labels.slice(1) (leaf-first labels). */
-  async function registryHolding(labels: string[]): Promise<Hex | null> {
-    const parentLabels = labels.slice(1);
-    const parent = parentLabels.join('.');
-    const override = await registryFor?.(parent);
-    if (override) return override;
-    if (parent === 'eth') return addresses().ethRegistry;
-    const grandRegistry = await registryHolding(parentLabels);
-    if (!grandRegistry) return null;
-    // getSubregistry returns 0 when the parent label is expired.
-    const sub = await client.readContract({
-      address: grandRegistry,
-      abi: registryReadAbi,
-      functionName: 'getSubregistry',
-      args: [parentLabels[0]!],
-    });
-    return sub.toLowerCase() === zeroAddress ? null : sub;
-  }
+  const getState = (registry: Hex, label: string): Promise<RegistryState> =>
+    client.readContract({ address: registry, abi: registryReadAbi, functionName: 'getState', args: [labelId(label)] });
 
+  /**
+   * Walk from the ETHRegistry down to the registry holding the leaf, reading the
+   * state of EVERY ancestor label on the way. A subname is only as owned as its
+   * parent: if the parent lapsed and was re-registered by someone else, the new
+   * owner can recreate `alice` with the old owner, so the leaf alone looks
+   * unchanged. Checking each ancestor (and folding its version in, see
+   * snapshotFromState) closes that hole. `registryFor` only replaces the
+   * getSubregistry lookup; it never skips an ancestor's state check.
+   */
   async function locate(name: string): Promise<LabelLocation> {
     const labels = splitEthName(name);
-    return { registry: await registryHolding(labels), label: labels[0]!, labels };
+    const label = labels[0]!;
+    const ancestors: RegistryState[] = [];
+    let registry: Hex | null = (await registryFor?.('eth')) || addresses().ethRegistry;
+    // Ancestors top-down: for alice.demo.eth, just `demo` (held by the ETHRegistry).
+    for (let i = labels.length - 2; i >= 1; i--) {
+      const ancestor = labels[i]!;
+      const state = await getState(registry, ancestor);
+      ancestors.unshift(state);
+      if (state.status !== RegistryStatus.REGISTERED || state.latestOwner.toLowerCase() === zeroAddress) {
+        return { registry: null, label, labels, ancestors };
+      }
+      const override = await registryFor?.(labels.slice(i).join('.'));
+      // getSubregistry returns 0 when the label is expired.
+      const sub: Hex =
+        override ||
+        (await client.readContract({
+          address: registry,
+          abi: registryReadAbi,
+          functionName: 'getSubregistry',
+          args: [ancestor],
+        }));
+      if (sub.toLowerCase() === zeroAddress) return { registry: null, label, labels, ancestors };
+      registry = sub;
+    }
+    return { registry, label, labels, ancestors };
   }
 
   async function resolveAddress(name: string): Promise<Hex | null> {
@@ -104,17 +125,12 @@ export function createNameReader(opts: NameReaderOptions): NameReader & {
   }
 
   async function read(name: string): Promise<NameSnapshot> {
-    const [{ registry, label, labels }, resolvedAddress] = await Promise.all([locate(name), resolveAddress(name)]);
-    let state: RegistryState | null = null;
-    if (registry) {
-      state = await client.readContract({
-        address: registry,
-        abi: registryReadAbi,
-        functionName: 'getState',
-        args: [labelId(label)],
-      });
-    }
-    return snapshotFromState({ name: labels.join('.'), state, resolvedAddress, readAt: clock() });
+    const [{ registry, label, labels, ancestors }, resolvedAddress] = await Promise.all([
+      locate(name),
+      resolveAddress(name),
+    ]);
+    const state = registry ? await getState(registry, label) : null;
+    return snapshotFromState({ name: labels.join('.'), state, ancestors, resolvedAddress, readAt: clock() });
   }
 
   return { read, locate, resolveAddress };

@@ -3,6 +3,7 @@ import { keccak256, toHex } from 'viem';
 import {
   RegistryStatus,
   UnsupportedNameError,
+  foldVersions,
   labelId,
   snapshotFromState,
   splitEthName,
@@ -115,5 +116,46 @@ describe('snapshotFromState', () => {
 
   it('a zero resolved address becomes null', () => {
     expect(snapshotFromState({ ...base, resolvedAddress: ZERO, state: state() }).resolvedAddress).toBeNull();
+  });
+});
+
+describe('foldVersions', () => {
+  it('a 2LD (no ancestors) is just its own counter', () => {
+    expect(foldVersions(3n, [])).toBe(3n);
+  });
+
+  it('puts each ancestor 32 bits further up, keeping the leaf in the low 32 bits', () => {
+    const v = foldVersions(1n, [2n, 3n]);
+    expect(v).toBe(1n | (2n << 32n) | (3n << 64n));
+    expect(versionFromResource(v)).toBe(1n);
+  });
+
+  it('only uses the low 32 bits of each input', () => {
+    expect(foldVersions(2n ** 40n + 1n, [2n ** 33n + 2n])).toBe(1n | (2n << 32n));
+  });
+});
+
+describe('snapshotFromState with ancestors (review B1)', () => {
+  const base = { name: 'alice.demo.eth', resolvedAddress: A, readAt: 123 } as const;
+  const parent = (over: Partial<RegistryState> = {}) =>
+    state({ resource: withVersion(labelId('demo'), 0n), ...over });
+
+  it('folds the parent version into the subname version', () => {
+    const s = snapshotFromState({ ...base, state: state(), ancestors: [parent({ resource: withVersion(lh, 1n) })] });
+    expect(s.owner).toBe(A);
+    expect(s.version).toBe(1n << 32n);
+  });
+
+  it('a parent that is not REGISTERED leaves the subname without an owner', () => {
+    for (const status of [RegistryStatus.AVAILABLE, RegistryStatus.RESERVED]) {
+      const s = snapshotFromState({ ...base, state: state(), ancestors: [parent({ status })] });
+      expect(s.owner).toBeNull();
+      expect(s.version).toBe(0n);
+    }
+  });
+
+  it('the effective expiry is the earliest in the chain', () => {
+    const s = snapshotFromState({ ...base, state: state(), ancestors: [parent({ expiry: 1_500_000_000n })] });
+    expect(s.expiresAt).toBe(1_500_000_000);
   });
 });
