@@ -1,6 +1,7 @@
 /** POST /api/take: the relayer re-registers the name to a fresh burner wallet. */
 import { getBackend } from '@/lib/api/backend';
 import { handle, readJson, methodNotAllowed } from '@/lib/api/http';
+import { rateLimit } from '@/lib/api/ratelimit';
 import { parseTakeRequest } from '@/lib/api/validate';
 
 export const runtime = 'nodejs';
@@ -9,7 +10,10 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  return handle(async () => getBackend().take(parseTakeRequest(await readJson(req))));
+  return handle(async () => {
+    rateLimit(req, 'take');
+    return getBackend().take(parseTakeRequest(await readJson(req)));
+  });
 }
 
 const notAllowed = methodNotAllowed('POST');

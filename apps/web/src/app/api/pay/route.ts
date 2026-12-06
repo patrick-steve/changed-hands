@@ -1,6 +1,7 @@
 /** POST /api/pay: guarded payment. First call pins and pays; later calls check. */
 import { getBackend } from '@/lib/api/backend';
 import { handle, readJson, methodNotAllowed } from '@/lib/api/http';
+import { rateLimit } from '@/lib/api/ratelimit';
 import { parsePayRequest } from '@/lib/api/validate';
 
 export const runtime = 'nodejs';
@@ -9,7 +10,10 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  return handle(async () => getBackend().pay(parsePayRequest(await readJson(req))));
+  return handle(async () => {
+    rateLimit(req, 'pay');
+    return getBackend().pay(parsePayRequest(await readJson(req)));
+  });
 }
 
 const notAllowed = methodNotAllowed('POST');
