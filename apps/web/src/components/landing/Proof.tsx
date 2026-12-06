@@ -17,8 +17,8 @@ export function Proof() {
         <div className="section-head">
           <h2 id="proof-h">On 5 December 2026, mute.eth changed hands.</h2>
           <p>
-            Its previous owner&apos;s wallet was still being paid in USDC after the name expired. Now the name
-            resolves to whoever re-registered it.
+            It lapsed in August. On 5 December a different wallet re-registered it, and the name now resolves to
+            that wallet. An agent still paying &ldquo;mute.eth&rdquo; would pay a stranger.
           </p>
         </div>
         <div className="grid lp-split">
@@ -33,7 +33,7 @@ export function Proof() {
             </ul>
             <p className="lp-source">ENSv2 mainnet registrations, 27 Oct to 5 Dec 2026.</p>
             <p className="lp-footnote">
-              We can&apos;t see whether those payers used the name. We can see that the name now pays someone else.
+              Read live from Ethereum mainnet. Every address and transaction links to Etherscan.
             </p>
             {CLAIMS.CHECK.live && <NameCheck />}
           </div>
