@@ -19,7 +19,7 @@ export const CLAIMS = {
 
   /** "Real Sepolia transactions" in the hero note, about the interactive demo: on at -a9's "DEMO LIVE". */
   DEMO_SEPOLIA: {
-    live: false,
+    live: true, // -a9: DEMO LIVE, 6 Dec
   },
 
   /** "Check any .eth name" box in section 2 (GET /api/check). On at -a9's "LIVE: /api/check" ping (-77). */
