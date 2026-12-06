@@ -9,6 +9,8 @@ export interface Pin {
   version: number;
   pinnedAt: number;
   recordTx?: Hex;
+  /** The pin couldn't be written on-chain because the owner revoked the agent's role. */
+  recordWriteFailed?: boolean;
 }
 
 export interface NameState {

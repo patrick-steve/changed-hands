@@ -27,7 +27,7 @@ function hex(len = 64): Hex {
   for (let i = 0; i < len; i++) s += chars[Math.floor(Math.random() * 16)];
   return `0x${s}` as Hex;
 }
-const now = () => Math.floor(Date.now() / 1000);
+const now = () => Date.now(); // the API uses epoch milliseconds
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function load(name: string): MockName | null {
@@ -59,11 +59,11 @@ function pay(m: MockName, amount: string): PayResult {
       pin,
       current: s,
       payment: { txHash: hex(), amount, to: s.resolvedAddress },
-      governance: { status: "allowed", txHash: hex(), account: ACCOUNT },
+      governance: { status: "allowed", txHash: hex(), account: ACCOUNT, reason: "COMPLETED" },
     };
   }
   if (s.pin.version !== s.version) {
-    const mins = Math.max(1, Math.round((Date.now() / 1000 - (s.pin.pinnedAt ?? now())) / 60));
+    const mins = Math.max(1, Math.round((Date.now() - s.pin.pinnedAt) / 60_000));
     return {
       verdict: "refused",
       reason: `${s.name} changed hands ${mins === 1 ? "a minute" : `${mins} minutes`} ago. It now belongs to someone else.`,
@@ -79,7 +79,7 @@ function pay(m: MockName, amount: string): PayResult {
     pin: s.pin,
     current: s,
     payment: { txHash: hex(), amount, to: s.resolvedAddress },
-    governance: { status: "allowed", txHash: hex(), account: ACCOUNT },
+    governance: { status: "allowed", txHash: hex(), account: ACCOUNT, reason: "COMPLETED" },
   };
 }
 
@@ -89,11 +89,11 @@ const MUTE: MutePanel = {
   previousOwner: "0x86A4000000000000000000000000000000006688",
   newOwner: "0x37B600000000000000000000000000000000B86f",
   reRegisteredTx: "0x3dfc78d7000000000000000000000000000000000000000000000000000000aa",
-  reRegisteredAt: Math.floor(Date.UTC(2026, 11, 5, 3, 14) / 1000),
+  reRegisteredAt: Date.UTC(2026, 11, 5, 3, 14),
   premiumEth: "0.41",
   inflows: [
-    { txHash: "0x1111000000000000000000000000000000000000000000000000000000000001", amountUsd: 1199.88, token: "USDC", at: Math.floor(Date.UTC(2026, 9, 13) / 1000) },
-    { txHash: "0x2222000000000000000000000000000000000000000000000000000000000002", amountUsd: 2241.2, token: "USDC", at: Math.floor(Date.UTC(2026, 9, 20) / 1000) },
+    { txHash: "0x1111000000000000000000000000000000000000000000000000000000000001", amountUsd: 1199.88, token: "USDC", at: Date.UTC(2026, 9, 13) },
+    { txHash: "0x2222000000000000000000000000000000000000000000000000000000000002", amountUsd: 2241.2, token: "USDC", at: Date.UTC(2026, 9, 20) },
   ],
 };
 
@@ -111,7 +111,7 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
           owner: OWNER_A,
           resolvedAddress: OWNER_A,
           version: 1,
-          expiresAt: now() + 120,
+          expiresAt: now() + 120_000,
           pin: null,
         };
         save({ state, revoked: false });
@@ -128,7 +128,7 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
         m.state.owner = burner;
         m.state.resolvedAddress = burner;
         m.state.version = before + 1;
-        m.state.expiresAt = now() + 120;
+        m.state.expiresAt = now() + 120_000;
         m.takeTx = hex();
         save(m);
         return { txHash: m.takeTx, newOwner: burner, versionBefore: before, versionAfter: before + 1 };
@@ -152,7 +152,13 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
       case "POST /api/override": {
         const m = must(b.name);
         const s = m.state;
-        const pin: Pin = { name: s.name, owner: s.owner, version: s.version, pinnedAt: now(), recordTx: hex() };
+        const pin: Pin = {
+          name: s.name,
+          owner: s.owner,
+          version: s.version,
+          pinnedAt: now(),
+          ...(m.revoked ? { recordWriteFailed: true } : { recordTx: hex() }),
+        };
         s.pin = pin;
         save(m);
         return {
@@ -161,7 +167,7 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
           pin,
           current: s,
           payment: { txHash: hex(), amount: "5", to: s.resolvedAddress },
-          governance: { status: "allowed", txHash: hex(), account: ACCOUNT },
+          governance: { status: "allowed", txHash: hex(), account: ACCOUNT, reason: "COMPLETED" },
         } satisfies PayResult;
       }
       case "POST /api/revoke": {
