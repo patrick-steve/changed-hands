@@ -110,7 +110,7 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
           name,
           owner: OWNER_A,
           resolvedAddress: OWNER_A,
-          version: 1,
+          version: 0, // real ENSv2 versions start at 0
           expiresAt: now() + 120_000,
           pin: null,
         };

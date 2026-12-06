@@ -231,6 +231,8 @@ export function useDemo() {
     if (!st.watching || !st.name) return;
     const name = st.name;
     const started = Date.now();
+    // The version when watching began. Real ENSv2 versions start at 0, so never assume a number.
+    const startVersion = stRef.current.nameState?.version ?? 0;
     const id = setInterval(async () => {
       if (Date.now() - started > 120_000) {
         dispatch({ t: "watch", on: false });
@@ -240,12 +242,11 @@ export function useDemo() {
         const s = await api.state(name);
         dispatch({ t: "state", s });
         const cur = stRef.current;
-        const baseVersion = cur.nameState?.pin?.version ?? 1;
-        if (s.version > baseVersion && s.owner.toLowerCase() !== cur.ownerA.toLowerCase()) {
+        if (s.version > startVersion && s.owner.toLowerCase() !== cur.ownerA.toLowerCase()) {
           dispatch({
             t: "taken",
             from: "phone",
-            take: { txHash: (s.pendingTx?.txHash ?? "0x") as Hex, newOwner: s.owner, versionBefore: baseVersion, versionAfter: s.version },
+            take: { txHash: (s.pendingTx?.txHash ?? "0x") as Hex, newOwner: s.owner, versionBefore: startVersion, versionAfter: s.version },
           });
         }
       } catch {
