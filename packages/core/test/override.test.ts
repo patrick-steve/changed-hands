@@ -86,6 +86,19 @@ describe('Guard: owner-signed override', () => {
     );
   });
 
+  it('a valid override whose re-pin fails is refused (PIN_WRITE_FAILED) and pays nobody', async () => {
+    const s = setup();
+    await pinThenTake(s);
+    s.store.failWith = new Error('role revoked');
+    const signature = await owner.signMessage({ message: overrideMessage(NAME, BOB, 2n) });
+    const r = await s.guard.safePay(NAME, '5', { overrideBy: { signature, signer: owner.address } });
+    expect(r.verdict).toBe('refused');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'PIN_WRITE_FAILED' });
+    expect(r.override).toBeUndefined();
+    expect(s.payer.allowlisted(BOB)).toBe(false);
+    expect(s.payer.payCalls).toHaveLength(1);
+  });
+
   it('accepts the signer address in any case', async () => {
     const s = setup({ overrideSigner: owner.address.toLowerCase() as Hex });
     await pinThenTake(s);

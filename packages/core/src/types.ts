@@ -28,7 +28,8 @@ export interface Pin {
   pinnedAt: number;
 }
 
-export type RefuseCode = 'VERSION_CHANGED' | 'UNREGISTERED' | 'EXPIRED' | 'NO_ADDRESS' | 'INVALID_NAME';
+/** decide() returns the first five; the Guard adds PIN_WRITE_FAILED when it cannot record a new pin. */
+export type RefuseCode = 'VERSION_CHANGED' | 'UNREGISTERED' | 'EXPIRED' | 'NO_ADDRESS' | 'INVALID_NAME' | 'PIN_WRITE_FAILED';
 
 export type Decision =
   /** First payment: pin then pay. */

@@ -81,16 +81,19 @@ describe('Guard: first payment (pin)', () => {
     expect(payer.calls).toEqual([]);
   });
 
-  it('a pin-write failure (revoked role) still pays and reports the failure', async () => {
+  it('a failed first pin write (revoked role) fails CLOSED: refuses PIN_WRITE_FAILED, no allow, no pay', async () => {
     const { guard, store, payer } = setup();
     store.failWith = new Error('EACUnauthorizedAccountRoles: role revoked');
     const r = await guard.safePay(NAME, '5');
 
-    expect(r.verdict).toBe('paid');
+    expect(r.verdict).toBe('refused');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'PIN_WRITE_FAILED' });
+    expect(r.reason).toBe("Couldn't record the pin (agent's record permission revoked?), so not paying a new payee.");
     expect(r.pinWrite).toEqual({ failed: true, error: 'EACUnauthorizedAccountRoles: role revoked' });
-    expect(r.pin).toBeNull(); // nothing was stored
-    expect(payer.allowCalls).toHaveLength(1);
-    expect(r.payment?.to).toBe(ALICE);
+    expect(r.pin).toBeNull();
+    expect(r.payment).toBeUndefined();
+    expect(r.governance).toBeUndefined();
+    expect(payer.calls).toEqual([]);
   });
 
   it('defaults the clock to the system time in seconds', async () => {
@@ -285,6 +288,42 @@ describe('Guard: other refusals', () => {
     const r = await guard.safePay(NAME, '5');
     expect(r.pinWrite).toBeUndefined();
     expect(store.writes).toHaveLength(1);
+  });
+});
+
+describe('Guard: after the owner revokes the pin-writing role', () => {
+  const revoked = new Error('EACUnauthorizedAccountRoles: role revoked');
+
+  it('paying an already-pinned, unchanged name needs no write and still works', async () => {
+    const { guard, store } = setup();
+    await guard.safePay(NAME, '5');
+    store.failWith = revoked;
+    const r = await guard.safePay(NAME, '5');
+    expect(r.verdict).toBe('paid');
+    expect(r.pinWrite).toBeUndefined();
+  });
+
+  it('address rotation needs a re-pin, so it is refused and the new address is not allowlisted', async () => {
+    const { guard, store, reader, payer } = setup();
+    await guard.safePay(NAME, '5');
+    store.failWith = revoked;
+    reader.update(NAME, { resolvedAddress: ALICE_HOT });
+    const r = await guard.safePay(NAME, '5');
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'PIN_WRITE_FAILED' });
+    expect(r.pin?.resolvedAddress).toBe(ALICE);
+    expect(payer.allowlisted(ALICE_HOT)).toBe(false);
+    expect(payer.payCalls).toHaveLength(1);
+  });
+
+  it('a confirmed transfer needs a re-pin, so it is refused and the new owner is not paid', async () => {
+    const { guard, store, reader, payer } = setup();
+    await guard.safePay(NAME, '5');
+    store.failWith = revoked;
+    reader.update(NAME, { owner: BOB, resolvedAddress: BOB });
+    const r = await guard.safePay(NAME, '5', { confirmTransfer: true });
+    expect(r.decision).toMatchObject({ kind: 'refuse', code: 'PIN_WRITE_FAILED' });
+    expect(payer.allowlisted(BOB)).toBe(false);
+    expect(payer.payCalls).toHaveLength(1);
   });
 });
 

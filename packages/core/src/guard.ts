@@ -29,6 +29,9 @@ function errorMessage(e: unknown): string {
 
 const systemClock = () => Math.floor(Date.now() / 1000);
 
+export const PIN_WRITE_FAILED_REASON =
+  "Couldn't record the pin (agent's record permission revoked?), so not paying a new payee.";
+
 type Base = Omit<SafePayResult, 'verdict'>;
 
 export class Guard {
@@ -139,12 +142,13 @@ export class Guard {
   private async pinAndPay(base: Base, key: string, current: NameSnapshot, amount: string, nowSec: number): Promise<SafePayResult> {
     const { owner, to } = payable(current);
     const result: Base = { ...base };
-    await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
+    const failed = await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
+    if (failed) return failed;
     result.allow = { to, ...(await this.payer.allow(to)) };
     return settle(result, await this.payer.pay(to, amount), to, amount);
   }
 
-  /** Same owner, same version. If the owner rotated its address, allowlist and re-pin the new one first. */
+  /** Same owner, same version. If the owner rotated its address, re-pin and allowlist the new one first. */
   private async payPinned(
     base: Base,
     key: string,
@@ -156,26 +160,37 @@ export class Guard {
     const { owner, to } = payable(current);
     const result: Base = { ...base };
     if (!pin || !sameAddress(pin.resolvedAddress, to)) {
-      await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
+      const failed = await this.writePin(result, { name: key, owner, resolvedAddress: to, version: current.version, pinnedAt: nowSec });
+      if (failed) return failed;
       result.allow = { to, ...(await this.payer.allow(to)) };
     }
     return settle(result, await this.payer.pay(to, amount), to, amount);
   }
 
   /**
-   * Write a pin, tolerating failure. A failed write (e.g. the owner revoked the
-   * agent's pin-writing role) is reported in `pinWrite` rather than thrown, and the
-   * payment still goes ahead: the payee was verified against a fresh read just now,
-   * so paying it is safe. What the user loses is the record for *next* time, and
-   * the result says so. `pin` in the result stays whatever the store still holds.
+   * Write a pin, failing CLOSED. If the write fails (e.g. the owner revoked the
+   * agent's record permission), return a PIN_WRITE_FAILED refusal: no allowlist,
+   * no payment. Paying a new payee without a record would make the next call after
+   * a dropcatch look like a first payment. Paying an already-pinned, unchanged name
+   * needs no write, so it keeps working after a revoke.
+   * Returns null when the pin was written.
    */
-  private async writePin(result: Base, pin: Pin): Promise<void> {
+  private async writePin(result: Base, pin: Pin): Promise<SafePayResult | null> {
     try {
       const { txHash } = await this.store.put(pin);
       result.pinWrite = txHash ? { txHash } : {};
       result.pin = pin;
+      return null;
     } catch (e) {
-      result.pinWrite = { failed: true, error: errorMessage(e) };
+      const { override: _override, ...rest } = result;
+      return {
+        ...rest,
+        verdict: 'refused',
+        decision: { kind: 'refuse', code: 'PIN_WRITE_FAILED', reason: PIN_WRITE_FAILED_REASON },
+        reason: PIN_WRITE_FAILED_REASON,
+        pinWrite: { failed: true, error: errorMessage(e) },
+        attemptSkipped: 'attempt skipped: pin write failed',
+      };
     }
   }
 
