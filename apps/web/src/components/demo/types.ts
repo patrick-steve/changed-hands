@@ -42,7 +42,8 @@ export interface PayResult {
   pin: Pin;
   current: NameState;
   payment?: { txHash: Hex; amount: string; to: Hex };
-  governance: Governance;
+  /** Absent when the guard refused before any on-chain attempt (e.g. invalid name, pin not recordable). */
+  governance?: Governance;
   reRegistrationTx?: Hex;
 }
 

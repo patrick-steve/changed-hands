@@ -247,7 +247,20 @@ function OwnerControls({ demo }: { demo: Demo }) {
   return (
     <Panel title={CLAIMS.M3.revokeTitle}>
       {demo.revoked ? (
-        <p className="text-[15px] text-ink">{CLAIMS.M3.revokedBody}</p>
+        <>
+          <p className="text-[15px] text-ink">{CLAIMS.M3.revokedBody}</p>
+          {demo.openRefusalId && CLAIMS.M3.revokedTry && (
+            <Button
+              variant="secondary"
+              className="mt-3"
+              onClick={() => demo.openRefusalId && demo.actions.override(demo.openRefusalId)}
+              busy={demo.busy?.action === "override"}
+              disabled={!!demo.busy && demo.busy.action !== "override"}
+            >
+              {CLAIMS.M3.revokedTry}
+            </Button>
+          )}
+        </>
       ) : (
         <>
           <p className="text-[15px] text-muted">{CLAIMS.M3.revokeBody}</p>
