@@ -73,7 +73,7 @@ function Mute() {
       </dl>
       <p className="mt-4 text-[16px] text-ink">Any payment sent to &ldquo;{data.name}&rdquo; now goes to the new owner.</p>
       <p className="mt-2 text-[13px] text-muted">
-        We can&apos;t see whether those payers used the name. We can see that the name now pays someone else.
+        Read live from Ethereum mainnet. Every address and transaction links to Etherscan.
       </p>
     </div>
   );
