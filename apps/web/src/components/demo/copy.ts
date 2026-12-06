@@ -15,7 +15,7 @@ export const CLAIMS = {
   /** M4: the agent pays from a Bloxchain governed account; allowed and rejected are both on-chain. */
   M4: {
     ledgerTitle: "Governed account",
-    ledgerSub: "Bloxchain. The agent never holds a blank cheque.",
+    ledgerSub: "Bloxchain. The agent proposes; the governed account enforces your policy.",
     ledgerEmpty: "No payments yet. The first one appears here with its Sepolia transaction.",
     refusalRow: "Governed account",
   },
@@ -37,7 +37,7 @@ export const STEPS: { id: StepId; label: string; button: (name: string) => strin
   {
     id: "pay",
     label: "Pay Alice",
-    button: (n) => `Pay ${n} 5 USDC`,
+    button: () => "Approve Alice and pay 5 USDC",
     prompt: (n) => `Pay ${n} 5 USDC for the design work.`,
   },
   {

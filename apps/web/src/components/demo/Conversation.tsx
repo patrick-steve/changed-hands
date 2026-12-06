@@ -94,6 +94,12 @@ function PaidReceipt({ r, demo }: { r: PayResult; demo: Demo }) {
         </p>
         {r.payment && <ChainLink value={r.payment.txHash} label="payment tx" className="ml-auto" />}
       </div>
+      {r.governance.approvalTx && (
+        <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] text-ink">
+          You approved {demo.ownerLabel(r.pin.owner)} once <span aria-hidden className="text-muted">·</span>
+          <ChainLink value={r.governance.approvalTx} label="approval tx" />
+        </p>
+      )}
       <p className="mt-1.5 font-mono text-[13px] text-muted">
         Pinned {r.pin.name} · owner {short(r.pin.owner)} · version {r.pin.version}
       </p>
@@ -271,6 +277,15 @@ function Dock({ demo }: { demo: Demo }) {
     demo.actions.ask(def.prompt!(demo.name), step);
   };
 
+  // Keyboard users: when a step finishes, focus moves to the next step's button.
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const firstStep = useRef(step);
+  useEffect(() => {
+    if (step === firstStep.current) return;
+    firstStep.current = null;
+    if (!busy) primaryRef.current?.focus({ preventScroll: true });
+  }, [step, busy]);
+
   const qrOpen = step === "take" && showQR;
   useEffect(() => {
     demo.actions.setWatching(qrOpen);
@@ -322,7 +337,7 @@ function Dock({ demo }: { demo: Demo }) {
             <p className="mt-1 text-[16px] text-ink">The name is yours now. Ask the agent to pay Alice again, the way it always does.</p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button onClick={go} disabled={busy || demo.boot !== "ready"} className="max-sm:w-full">
+            <Button ref={primaryRef} onClick={go} disabled={busy || demo.boot !== "ready"} className="max-sm:w-full">
               {def.button(demo.name)}
             </Button>
             {step === "take" && (
