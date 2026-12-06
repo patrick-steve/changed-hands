@@ -2,16 +2,19 @@
 //
 // Env:
 //   SEPOLIA_RPC_URL  fork source (default: publicnode)
-//   FORK_BLOCK       block number to pin. With an archive RPC, pin one: runs are
-//                    deterministic and EDR caches every RPC response on disk
-//                    (packages/ens/.hardhat-cache), so repeat runs are offline.
-//                    Default: the RPC's head minus FORK_HEAD_LAG, fixed for the
-//                    whole run. publicnode load-balances across nodes that keep
-//                    only ~128 blocks of state, so an older pin fails at random
-//                    with "historical state ... is not available".
+//   FORK_BLOCK       block number to fork at. Default: the RPC's head minus
+//                    FORK_HEAD_LAG. publicnode load-balances across nodes that
+//                    keep only ~128 blocks of state, so an old block fails unless
+//                    its state is already in the local RPC cache.
+//
+// All fork traffic goes through test/fork/rpc-cache.ts, which caches block-pinned
+// state reads in packages/ens/.hardhat-cache/rpc and retries transient errors.
+// EDR asks for the same slots over and over; straight against publicnode the
+// setup story took ~15 minutes, through the cache ~25 s. Rerunning with the
+// FORK_BLOCK it prints replays almost entirely from disk.
 //
 // Every assertion in the fork tests is either about state the test wrote itself
-// or about long-lived Sepolia names, so a recent head is deterministic enough.
+// or about long-lived Sepolia names, so any recent block is deterministic enough.
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
 import {
   createPublicClient,
@@ -25,6 +28,7 @@ import {
 import { sepolia } from 'viem/chains';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startRpcCache } from './rpc-cache';
 
 export const FORK = process.env.FORK === '1';
 export const SEPOLIA_RPC_URL = process.env.SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com';
@@ -45,6 +49,8 @@ async function forkBlock(): Promise<bigint> {
 export async function startFork() {
   const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const blockNumber = await forkBlock();
+  const cache = await startRpcCache(SEPOLIA_RPC_URL, path.join(packageRoot, '.hardhat-cache', 'rpc'));
+  console.log(`fork: Sepolia at block ${blockNumber} (replay from cache with FORK_BLOCK=${blockNumber})`);
   const hre = await createHardhatRuntimeEnvironment(
     {
       paths: { cache: path.join(packageRoot, '.hardhat-cache') },
@@ -53,7 +59,7 @@ export async function startFork() {
           type: 'edr-simulated',
           chainType: 'l1',
           chainId: sepolia.id,
-          forking: { url: SEPOLIA_RPC_URL, blockNumber },
+          forking: { url: cache.url, blockNumber },
         },
       },
     },
@@ -62,7 +68,8 @@ export async function startFork() {
   );
   const conn = await hre.network.connect('sepoliaFork');
   const transport = custom(conn.provider as unknown as EIP1193Provider);
-  const publicClient = createPublicClient({ chain: sepolia, transport });
+  // Hardhat automines: poll receipts fast instead of viem's 4 s default.
+  const publicClient = createPublicClient({ chain: sepolia, transport, pollingInterval: 50 });
   const testClient = createTestClient({ chain: sepolia, mode: 'hardhat', transport });
 
   /** A wallet client for any address: impersonated and funded with 10 ETH. */
@@ -84,7 +91,11 @@ export async function startFork() {
     walletFor,
     warp,
     forkBlock: blockNumber,
-    stop: () => conn.close(),
+    stop: async () => {
+      await conn.close();
+      await cache.close();
+      console.log(cache.stats());
+    },
   };
 }
 
