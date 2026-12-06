@@ -347,3 +347,7 @@ svg.lp-ticket__nums .lp-ticket__new { font-size: 216px; font-weight: 500; fill: 
   background: color-mix(in oklab, var(--ink) 6%, transparent); border-radius: var(--ch-r-md); white-space: pre-wrap; overflow-wrap: anywhere; }
 .lp-use__steps { margin: 0; padding-left: 1.25em; list-style: decimal; display: grid; gap: 4px; font-size: 15px; }
 .lp-use__card > .link { justify-self: start; }
+/* "3-minute" never breaks at its hyphen; the video frame shows the focus ring when its player has focus
+   (the frame clips the iframe's own outline) */
+.lp-nowrap { white-space: nowrap; }
+.lp-video:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }

@@ -18,7 +18,9 @@ export function Video() {
     <section className="section" id="video" aria-labelledby="video-h">
       <div className="wrap">
         <div className="section-head">
-          <h2 id="video-h">Watch the 3-minute demo.</h2>
+          <h2 id="video-h">
+            Watch the <span className="lp-nowrap">3-minute</span> demo.
+          </h2>
         </div>
         <div className="lp-video">
           {file ? (
