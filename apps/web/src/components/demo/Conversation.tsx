@@ -82,7 +82,8 @@ function Pending({ demo }: { demo: Demo }) {
         <span>{label}</span>
       )}
       <span className="ml-auto font-mono text-[13px] tabular-nums text-muted">{s} s</span>
-      {s >= 25 && <span className="basis-full text-[13px] text-muted">{COPY.slowNetwork} Still waiting, no need to click again.</span>}
+      {/* Real Sepolia: a first pay is 35 to 50 s, a take about 35 s. Only call it slow past normal. */}
+      {s >= 60 && <span className="basis-full text-[13px] text-muted">{COPY.slowNetwork} Still waiting, no need to click again.</span>}
     </div>
   );
 }
