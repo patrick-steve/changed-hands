@@ -12,6 +12,7 @@ export function TryIt() {
           <div className="span-6 section-head lp-try__head">
             <h2 id="try-h">{t.title}</h2>
             <p>{t.lede}</p>
+            <p>{t.example}</p>
           </div>
           <div className="span-6 start-7">{CLAIMS.CHECK.live && <NameCheck />}</div>
         </div>
