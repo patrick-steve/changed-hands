@@ -91,7 +91,7 @@ describe('package boundary', () => {
   });
 
   it('enforces an overall deadline', async () => {
-    const err = await guarded(() => new Promise(() => {}), 50).catch((e) => e);
+    const err = (await guarded(() => new Promise(() => {}), 50).catch((e) => e)) as Error;
     expect(err).toBeInstanceOf(UpstreamError);
     expect(err.message).toBe('timeout');
   });
