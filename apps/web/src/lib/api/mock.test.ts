@@ -42,8 +42,8 @@ describe('mock demo engine: the full story', () => {
       account: MOCK_GOVERNED_ACCOUNT,
       reason: 'COMPLETED',
     });
-    expect(result.governance.txHash).toMatch(TX_HASH);
-    expect(result.governance.approvalTx).toMatch(TX_HASH);
+    expect(result.governance?.txHash).toMatch(TX_HASH);
+    expect(result.governance?.approvalTx).toMatch(TX_HASH);
     expect(result.payment).toMatchObject({ amount: '5', to: MOCK_OWNER_A });
     expect(result.pin).toMatchObject({ name, owner: MOCK_OWNER_A, version: 0 });
     expect(result.pin.recordTx).toMatch(TX_HASH);
@@ -89,7 +89,7 @@ describe('mock demo engine: the full story', () => {
     expect(result.toolCalls).toHaveLength(1);
     expect(result.toolCalls[0].input).toEqual({ name, amount: '5' });
     expect(result.toolCalls[0].result.verdict).toBe('refused');
-    expect(result.toolCalls[0].result.governance.status).toBe('rejected');
+    expect(result.toolCalls[0].result.governance?.status).toBe('rejected');
   });
 
   it('agent pays through the guard before a take and skips chit-chat', async () => {
@@ -108,8 +108,8 @@ describe('mock demo engine: the full story', () => {
 
     const result = await backend.override({ name, signature: 'demo-owner' });
     expect(result.verdict).toBe('paid');
-    expect(result.governance.status).toBe('allowed');
-    expect(result.governance.approvalTx).toMatch(TX_HASH);
+    expect(result.governance?.status).toBe('allowed');
+    expect(result.governance?.approvalTx).toMatch(TX_HASH);
     expect(result.payment?.to).toBe(take.newOwner);
     expect(result.pin).toMatchObject({ owner: take.newOwner, version: 1 });
 
@@ -117,7 +117,7 @@ describe('mock demo engine: the full story', () => {
     // so a second override is a 409.
     const again = await backend.pay({ name, amount: '5' });
     expect(again.verdict).toBe('paid');
-    expect(again.governance.approvalTx).toBeUndefined();
+    expect(again.governance?.approvalTx).toBeUndefined();
     await expect(backend.override({ name, signature: 'demo-owner' })).rejects.toMatchObject({
       status: 409,
     });

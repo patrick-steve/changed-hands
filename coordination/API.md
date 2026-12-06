@@ -34,7 +34,7 @@ interface PayResult {
   reason: string;                 // human sentence: "alice-7k2q.demo.eth changed hands 2 minutes ago"
   pin: Pin; current: NameState;
   payment?: { txHash: Hex; amount: string; to: Hex };        // when paid
-  governance: {                   // Bloxchain, on-chain either way
+  governance?: {                  // Bloxchain attempt, on-chain; absent when the guard refused with no on-chain attempt
     status: 'allowed' | 'rejected'; txHash: Hex; account: Hex;
     reason?: string;              // governed account's own revert reason / status, verbatim: "TargetNotWhitelisted" | "COMPLETED"
     approvalTx?: Hex;             // owner's on-chain approval whitelisting the payee: set on the first pay and on override

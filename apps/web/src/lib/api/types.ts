@@ -57,8 +57,11 @@ export interface PayResult {
   current: NameState;
   /** Present when paid. */
   payment?: { txHash: Hex; amount: string; to: Hex };
-  /** Bloxchain governed account: on-chain either way. */
-  governance: {
+  /**
+   * Bloxchain governed account attempt, on-chain when present. Absent when
+   * the guard refused without any on-chain attempt.
+   */
+  governance?: {
     status: 'allowed' | 'rejected';
     txHash: Hex;
     account: Hex;
