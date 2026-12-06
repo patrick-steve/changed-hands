@@ -13,3 +13,14 @@ export {
 export type { RegistryState } from './state';
 export { createNameReader, isRevert } from './reader';
 export type { EnsReadClient, LabelLocation, NameReaderOptions, RegistryFor } from './reader';
+export { ALL_ROLES, COIN_TYPE_ETH, REGISTRY_ROLES, RESOLVER_ROLES } from './roles';
+export { TxRevertedError, dnsEncode } from './tx';
+export type { EnsWalletClient, WriteDeps } from './tx';
+export {
+  DEFAULT_TTL_SEC,
+  demoRegistry,
+  deployPermissionedResolver,
+  deployUserRegistry,
+  saltFor,
+} from './demo-registry';
+export type { DemoRegistry, DemoRegistryConfig, ProxyDeployment, RegisterResult } from './demo-registry';

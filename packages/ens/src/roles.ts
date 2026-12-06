@@ -15,6 +15,8 @@ export const REGISTRY_ROLES = {
 } as const;
 
 export const RESOLVER_ROLES = {
+  /** setAddress on a resource keccak256(abi.encodePacked(coinType)); as a root role, any coin type. */
+  SET_ADDRESS: 1n << 0n,
   /** setText on a resource keccak256(key). */
   SET_TEXT: 1n << 4n,
 } as const;
